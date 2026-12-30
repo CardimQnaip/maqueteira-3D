@@ -1,6 +1,6 @@
 # Prédio Online: vitrine
 
-Demonstração de um prédio de escritórios no navegador. Cada empresa é um andar, cada mesa é uma área, e as telas acendem conforme as tarefas.
+Demonstração de negócios em 3D no navegador: prédio comercial, galpão, clínica, e lanchonete e padaria. Cada mesa ou painel é uma área, e as telas acendem conforme as tarefas.
 
 As empresas, as pessoas e as tarefas mostradas são inventadas.
 

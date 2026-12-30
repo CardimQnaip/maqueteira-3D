@@ -1,6 +1,6 @@
 {
 const D = Desenho, LX = 14, LZ = 9.3, ALT = 3.7, CX = LX / 2, CZ = LZ / 2, TAU = Math.PI * 2;
-const PADRAO = { yaw: .62, pitch: .56 }, FRENTE = { yaw: .48, pitch: .2 }, calmo = () => D.calmo();
+const PADRAO = { yaw: .62, pitch: .56 }, FRENTE = { yaw: .48, pitch: .2 }, RUA = { yaw: .5, pitch: .3 }, calmo = () => D.calmo();
 const limita = (v, a, b) => Math.max(a, Math.min(b, v));
 const cache = {}, rgb = h => cache[h] ||= [1, 3, 5].map(i => (parseInt(h.slice(i, i + 2), 16) / 255) ** 2.2);
 const mix = (a, b, t) => "#" + [1, 3, 5].map(i => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - t) + parseInt(b.slice(i, i + 2), 16) * t).toString(16).padStart(2, "0")).join("");
@@ -16,13 +16,14 @@ const gira = (a, x, z, sobe = 0) => { const c = Math.cos(a), s = Math.sin(a); re
 const PARADO = gira(0, 0, 0);
 
 class Malha {
-  v = []; rot = null; y = 0;
+  v = []; rot = null; y = 0; k = 1; o = [0, 0, 0];
   p(a, n, c, luz, u = -1, w = -1) {
     if (this.rot) { const { x, z, c: k, s } = this.rot, dx = a[0] - x, dz = a[2] - z; a = [x + k * dx + s * dz, a[1], z - s * dx + k * dz]; n = [k * n[0] + s * n[2], n[1], -s * n[0] + k * n[2]]; }
-    this.v.push(a[0], a[1] + this.y, a[2], n[0], n[1], n[2], c[0], c[1], c[2], luz, u, w);
+    const { k, o } = this; this.v.push(a[0] * k + o[0], (a[1] + this.y) * k + o[1], a[2] * k + o[2], n[0], n[1], n[2], c[0], c[1], c[2], luz, u, w);
   }
   quad(a, b, c, d, n, cor, luz = 0) { cor = rgb(cor); for (const q of [a, b, c, a, c, d]) this.p(q, n, cor, luz); }
   foto(a, b, c, d, n, [x, y, w, h], luz = 1) { const K = [1, 1, 1], q = [[a, x, y + h], [b, x + w, y + h], [c, x + w, y], [d, x, y]]; for (const i of [0, 1, 2, 0, 2, 3]) this.p(q[i][0], n, K, luz, q[i][1] / 2048, q[i][2] / 1024); }
+  parte(x, y, z, k, faz) { const a = this.k, b = this.o; this.o = [b[0] + a * x, b[1] + a * y, b[2] + a * z]; this.k = a * k; faz(); this.k = a; this.o = b; }
   virado(ang, x, z, faz) { const antes = this.rot; this.rot = { x, z, c: Math.cos(ang), s: Math.sin(ang) }; faz(); this.rot = antes; }
   caixa(x, y, z, w, h, d, cor, r = .08, luz = 0) {
     r = Math.min(r, w / 2, d / 2); const b = Math.min(.035, h / 2, r), seg = r > .3 ? 8 : r > .1 ? 4 : 2, k = rgb(cor), borda = [];
@@ -78,6 +79,15 @@ function telas(m) {
     if (m.decoracao === "tecnologia") { for (const [i, r] of [70, 130, 190].entries()) { g.strokeStyle = cor + ["", "aa", "66"][i]; g.lineWidth = 5; g.beginPath(); g.arc(w / 2, h / 2, r, 0, 7); g.stroke(); } linha([[60, 400], [300, 330], [508, 252], [760, 180], [950, 90]], cor + "88", 6); for (const [x, y, k] of [[300, 330, cor], [508, 252, "#fff"], [760, 180, cor], [190, 130, "#b8a7ff"], [860, 390, "#ffb27a"]]) { g.fillStyle = k; g.beginPath(); g.arc(x, y, 14, 0, 7); g.fill(); } }
     else if (m.decoracao === "comercial") { [150, 210, 185, 270, 320, 390].forEach((a, i) => { const d = g.createLinearGradient(0, h - a, 0, h); d.addColorStop(0, i === 5 ? cor : mix("#4e4a8c", cor, .2 + i * .1)); d.addColorStop(1, "#1a1a42"); g.fillStyle = d; g.beginPath(); g.roundRect(90 + i * 145, h - 40 - a, 100, a, 16); g.fill(); }); linha([[140, 290], [285, 230], [430, 250], [575, 170], [720, 120], [865, 50]], "#fff", 6); }
     else if (m.decoracao === "estoque") { for (let l = 0; l < 3; l++) { g.fillStyle = cor; g.fillRect(60, 160 + l * 145, w - 120, 6); for (let k = 0; k < 9; k++) { const a = 60 + (k * 37 + l * 23) % 50; g.fillStyle = [mix(cor, "#2a2a5c", .35), "#6a62b5", mix(cor, "#ffffff", .2)][(k + l) % 3]; g.beginPath(); g.roundRect(76 + k * 98, 158 + l * 145 - a, 78, a, 8); g.fill(); } } }
+    else if (m.decoracao === "loja") { /* vitrine com toldo */
+      for (let k = 0; k < 9; k++) { g.fillStyle = k % 2 ? "#f3f4ff" : cor; g.beginPath(); g.roundRect(80 + k * 95, 50, 95, 96, [0, 0, 40, 40]); g.fill(); } g.strokeStyle = cor; g.lineWidth = 6; g.strokeRect(100, 170, 540, 290); g.strokeRect(690, 170, 210, 290);
+      [[150, 150, "#6a62b5"], [280, 210, cor], [410, 120, "#b8a7ff"], [520, 180, mix(cor, "#ffffff", .3)]].forEach(([x, a, k]) => { g.fillStyle = k; g.beginPath(); g.roundRect(x, 452 - a, 90, a, 14); g.fill(); g.strokeStyle = k; g.lineWidth = 8; g.beginPath(); g.arc(x + 45, 452 - a, 24, Math.PI, 0); g.stroke(); }); g.fillStyle = cor; g.beginPath(); g.arc(720, 330, 10, 0, 7); g.fill(); }
+    else if (m.decoracao === "consultorio") { /* sorriso e linha de pulso */
+      for (const r of [120, 180, 240]) { g.strokeStyle = cor + "44"; g.lineWidth = 4; g.beginPath(); g.arc(300, h / 2, r, 0, 7); g.stroke(); } g.fillStyle = "#f3f4ff"; g.beginPath(); g.moveTo(300, 150); g.bezierCurveTo(360, 90, 450, 120, 430, 230); g.bezierCurveTo(420, 300, 400, 400, 360, 400); g.bezierCurveTo(330, 400, 340, 300, 300, 300); g.bezierCurveTo(260, 300, 270, 400, 240, 400); g.bezierCurveTo(200, 400, 180, 300, 170, 230); g.bezierCurveTo(150, 120, 240, 90, 300, 150); g.fill();
+      linha([[560, 260], [650, 260], [685, 190], [730, 340], [775, 120], [820, 300], [850, 260], [960, 260]], cor, 9); }
+    else if (m.decoracao === "lanchonete") { /* cardápio, sem preços */
+      txt("Cardápio do dia", 60, 90, 56, "#fff6e6", 800); g.fillStyle = cor; g.fillRect(60, 112, 420, 6); ["Pão na chapa", "Café coado", "Bolo de milho", "Suco natural"].forEach((x, i) => { g.fillStyle = cor; g.beginPath(); g.arc(80, 178 + i * 80, 11, 0, 7); g.fill(); txt(x, 114, 192 + i * 80, 44, "#fff6e6", 600); });
+      g.fillStyle = "#fff0d6"; g.beginPath(); g.roundRect(660, 230, 200, 170, [20, 20, 80, 80]); g.fill(); g.strokeStyle = "#fff0d6"; g.lineWidth = 22; g.beginPath(); g.arc(868, 300, 44, -1.3, 1.5); g.stroke(); for (let i = 0; i < 3; i++) { g.strokeStyle = cor; g.lineWidth = 9; g.beginPath(); g.moveTo(705 + i * 55, 205); g.bezierCurveTo(680 + i * 55, 170, 735 + i * 55, 145, 705 + i * 55, 105); g.stroke(); } }
     else if (m.lista) { g.strokeStyle = cor; g.lineWidth = 5; for (let i = 0; i < 5; i++) { const x = 130 + i * 160, a = 180 + (i * 67) % 170; g.beginPath(); g.roundRect(x, h - 40 - a, 116, a, 10); g.stroke(); for (let y = h - 20 - a; y < h - 80; y += 44) for (let k = 0; k < 2; k++) { g.fillStyle = (i * 3 + y + k) % 3 < 1 ? "#ffffff22" : cor + "cc"; g.fillRect(x + 22 + k * 44, y, 28, 20); } } }
     else { const n = [[150, 130], [420, 130], [690, 130], [420, 330], [690, 330], [890, 230]]; linha([n[0], n[1], n[2], n[5]], cor, 6); linha([n[1], n[3], n[4], n[5]], cor + "99", 6); n.forEach(([x, y], i) => { g.fillStyle = i === 5 ? cor : mix("#2b2b5e", cor, .22); g.beginPath(); g.roundRect(x - 85, y - 46, 170, 92, 22); g.fill(); g.fillStyle = i === 5 ? "#14142f" : "#f3f4ffcc"; g.fillRect(x - 52, y - 16, 104, 9); g.fillRect(x - 52, y + 8, 66, 9); }); }
   });
@@ -113,19 +123,19 @@ function mesa(M, G, d, s, st, viva, i) {
   cadeira(M, x + w / 2, z + 1.62, s, st?.trabalho ? 0 : (i % 3 - 1) * .35); if (viva && st?.trabalho) pessoa(G, x + w / 2, z + 1.55, luz, i);
 }
 
-const XE = (x, a) => [x, a, 0];
+const quadroEm = (F, x, y, k) => F.parte(x, y, 0, k, () => { F.caixa(0, 0, .01, 4.2, 2.2, .07, "#14142f", .03); F.foto([.1, .09, .09], [4.1, .09, .09], [4.1, 2.09, .09], [.1, 2.09, .09], [0, 0, 1], FOTO.quadro); });
+const arquivoEm = (F, x, y, k) => F.parte(x, y, 0, k, () => { const cor = F.cor; for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { const a = i * .77, b = .08 + j * .62; F.caixa(a, b, .02, .73, .58, .5, mix("#3c3c74", cor, .1), .05); F.caixa(a + .24, b + .38, .52, .25, .04, .02, (i + j) % 3 ? cor : "#ffffff", .01, 1); } F.foto([.7, 2.68, .06], [2.4, 2.68, .06], [2.4, 3.08, .06], [.7, 3.08, .06], [0, 0, 1], FOTO.arquivo); });
 function paredes(s, abre) {
-  const P = [new Malha, new Malha, new Malha, new Malha], cor = s.accent, [fundo, frente, esq, dir] = P, base = mix(s.wallBack, "#3a3578", .28), rod = mix(base, "#ffffff", .14);
+  const P = [new Malha, new Malha, new Malha, new Malha], cor = s.accent, [fundo, frente, esq, dir] = P, base = mix(s.wallBack, "#3a3578", .28), rod = mix(base, "#ffffff", .14); fundo.cor = cor;
   fundo.quad([0, 0, 0], [LX, 0, 0], [LX, ALT, 0], [0, ALT, 0], [0, 0, 1], base); frente.quad([0, 0, LZ], [LX, 0, LZ], [LX, ALT, LZ], [0, ALT, LZ], [0, 0, -1], base);
   esq.quad([0, 0, 0], [0, 0, LZ], [0, ALT, LZ], [0, ALT, 0], [1, 0, 0], base); dir.quad([LX, 0, 0], [LX, 0, LZ], [LX, ALT, LZ], [LX, ALT, 0], [-1, 0, 0], base);
   for (const [M, z] of [[fundo, .01], [frente, LZ - .05]]) { M.caixa(0, 0, z, LX, .16, .04, rod, .01); M.caixa(.1, ALT - .12, z, LX - .2, .045, .04, cor, .01, 1); for (let x = 2; x < LX; x += 2) M.caixa(x, .16, z, .025, ALT - .3, .015, rod, .005); }
   for (const [M, x] of [[esq, .01], [dir, LX - .05]]) { M.caixa(x, 0, 0, .04, .16, LZ, rod, .01); M.caixa(x, ALT - .12, .1, .04, .045, LZ - .2, cor, .01, 1); }
   if (abre) {
     fundo.caixa(.7, 0, .02, 2.2, 2.7, .07, cor, .03, .75); fundo.caixa(.78, 0, .06, 1, 2.62, .06, "#30305e", .02); fundo.caixa(1.82, 0, .06, 1, 2.62, .06, "#30305e", .02); fundo.caixa(1.66, 1, .12, .05, .6, .04, cor, .02, 1); fundo.caixa(1.89, 1, .12, .05, .6, .04, cor, .02, 1);
-    for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { const x = 10.25 + i * .77, y = .08 + j * .62; fundo.caixa(x, y, .02, .73, .58, .5, mix("#3c3c74", cor, .1), .05); fundo.caixa(x + .24, y + .38, .52, .25, .04, .02, (i + j) % 3 ? cor : "#ffffff", .01, 1); }
-    fundo.foto([10.95, 2.68, .06], [12.65, 2.68, .06], [12.65, 3.08, .06], [10.95, 3.08, .06], [0, 0, 1], FOTO.arquivo);
+    arquivoEm(fundo, 10.25, 0, 1);
   } else for (let i = 0; i < 2; i++) { const x = 10.4 + i * 1.7; fundo.caixa(x, 0, .02, 1.45, 2.75, .06, cor, .03, .75); for (const a of [.08, .76]) fundo.caixa(x + a, 0, .06, .62, 2.67, .05, "#8d8ec2", .02); fundo.caixa(x + .5, 2.86, .03, .45, .1, .04, cor, .02, 1); }
-  fundo.caixa(4.9, .86, .01, 4.2, 2.2, .07, "#14142f", .03); fundo.foto([5, .95, .09], [9, .95, .09], [9, 2.95, .09], [5, 2.95, .09], [0, 0, 1], FOTO.quadro); fundo.foto([5.2, 3.1, .07], [8.8, 3.1, .07], [8.8, 3.52, .07], [5.2, 3.52, .07], [0, 0, 1], FOTO.placa);
+  quadroEm(fundo, 4.9, .86, 1); fundo.foto([5.2, 3.1, .07], [8.8, 3.1, .07], [8.8, 3.52, .07], [5.2, 3.52, .07], [0, 0, 1], FOTO.placa);
   esq.caixa(.01, .5, 1.15, .07, 2.85, 7, "#14142f", .03); esq.foto([.09, .6, 8.05], [.09, .6, 1.25], [.09, 3.25, 1.25], [.09, 3.25, 8.05], [1, 0, 0], FOTO.arte);
   dir.caixa(LX - .08, .7, .7, .07, 2.6, 7.9, rod, .03); dir.foto([LX - .09, .8, .8], [LX - .09, .8, 8.5], [LX - .09, 3.2, 8.5], [LX - .09, 3.2, .8], [-1, 0, 0], FOTO.cidade); for (const z of [2.65, 4.57, 6.5]) dir.caixa(LX - .13, .75, z, .06, 2.5, .07, rod, .02);
   frente.foto([10, 1.35, LZ - .06], [4, 1.35, LZ - .06], [4, 2.8, LZ - .06], [10, 2.8, LZ - .06], [0, 0, -1], FOTO.vidro); for (const x of [1, 11.2]) { frente.caixa(x, .5, LZ - .08, 1.8, 2.4, .06, cor, .03, .5); frente.caixa(x + .08, .58, LZ - .1, 1.64, 2.24, .06, "#2b2b5e", .03); }
@@ -171,6 +181,16 @@ const TIPOS = {
     for (let a = 0; a < 3; a++) M.caixa(10.7, .02, 5.15 + a * .62, 2, .1, .3, "#5b538f", .03); M.caixa(10.7, .12, 5.1, 2, .05, 1.65, "#7a70b8", .04); for (let a = 0; a < 2; a++) for (let b = 0; b < 2; b++) pacote(M, 10.8 + a * .95, .17, 5.16 + b * .8, .86, .5, .72, cores[(a * 2 + b) % 5]);
     const dx = 11.7, dz = 5.9, y = 2.35; H.eixo = [dx, dz]; H.caixa(dx - .32, y, dz - .32, .64, .16, .64, CLARO, .2); H.bola(dx, y + .02, dz + .3, .07, s.accent, 2, .07, 10); pacote(H, dx - .27, y - .5, dz - .27, .54, .42, .54, cores[2]); for (const [a, b] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) { H.virado(Math.atan2(-b, a), dx, dz, () => H.caixa(dx + .2, y + .06, dz - .03, .55, .05, .06, METAL, .02)); H.aro(dx + a * .55, y + .14, dz + b * .55, .3, .02, s.accent, 1, "y", 28); } X.cone(dx, .7, dz, .62, .25, 1.15, s.accent, .5, 28, false);
   },
+  loja(M, H, X, s) {
+    const c = s.accent, cores = [c, "#b8a7ff", mix(c, "#ffffff", .45), "#7568bd", "#f3f4ff"]; tapete(M, s, 2.35, 1.75, 11.25, 7.6);
+    for (let i = 0; i < 3; i++) { const z = 1.9 + i * 2.1; M.caixa(.3, 0, z, .1, 2.3, 1.96, ESCURO, .03); for (let l = 0; l < 3; l++) { const y = .2 + l * .72; M.caixa(.38, y, z, 1, .07, 1.96, CLARO, .03); M.caixa(1.37, y + .01, z + .05, .025, .04, 1.86, c, .01, 1); for (let k = 0; k < 5; k++) { const k2 = cores[(i * 2 + l + k) % 5], zz = z + .24 + k * .37; if ((i + l) % 3 === 0) { M.cone(.9, y + .07, zz, .12, .12, .3, k2, 0, 14); M.cone(.9, y + .37, zz, .12, .04, .1, k2, 0, 14); } else if ((i + l) % 3 === 1) M.caixa(.62, y + .07, zz - .14, .55, .3 + k % 2 * .14, .28, k2, .04); else M.bola(.9, y + .21, zz, .15, k2, 0, .14, 12); } } }
+    for (let k = 0; k < 13; k++) { const k2 = k % 2 ? "#f3f4ff" : c; M.caixa(.28, 2.42, 1.86 + k * .475, 1.45, .07, .475, k2, .01); M.caixa(1.7, 2.24, 1.86 + k * .475, .05, .2, .475, k2, .01); }
+    M.caixa(2.9, 0, 8.05, 4.7, 1, .8, mix("#4a4290", c, .2), .2); M.caixa(2.82, 1, 7.98, 4.86, .09, .94, CLARO, .25); M.caixa(3.1, .16, 8.86, 4.3, .04, .02, c, .01, 1); M.caixa(3.5, 1.09, 8.3, .7, .12, .5, ESCURO, .05); M.caixa(3.55, 1.24, 8.3, .6, .42, .06, "#15152f", .02); M.quad([4.1, 1.28, 8.295], [3.6, 1.28, 8.295], [3.6, 1.62, 8.295], [4.1, 1.62, 8.295], [0, 0, -1], c, 1);
+    for (const [x, k, a] of [[5.3, c, .46], [5.95, "#b8a7ff", .36], [6.6, "#f3f4ff", .5]]) { M.caixa(x, 1.09, 8.28, .42, a, .26, k, .02); M.aro(x + .21, 1.09 + a, 8.41, .1, .015, k, .3, "z", 20); }
+    for (const x of [8.7, 12.1]) { M.cone(x, 0, 8.5, .26, .26, .05, METAL, 0, 18); M.cone(x, .05, 8.5, .035, .035, 1.6, METAL, 0, 8); } M.caixa(8.7, 1.62, 8.475, 3.4, .05, .05, METAL, .02); for (let k = 0; k < 9; k++) M.caixa(9 + k * .33, .72 + k % 3 * .1, 8.26, .1, .88 - k % 3 * .1, .48, cores[k % 5], .04);
+    for (const [z, k] of [[2.7, c], [7.1, "#b8a7ff"]]) { M.cone(12.7, 0, z, .55, .5, .14, ESCURO, 0, 28); M.aro(12.7, .14, z, .46, .02, c); M.cone(12.7, .14, z, .035, .035, .7, METAL, 0, 8); M.cone(12.7, .8, z, .36, .17, .55, k, 0, 20); M.cone(12.7, 1.35, z, .17, .24, .42, k, 0, 20); M.bola(12.7, 1.77, z, .24, k, 0, .1); M.cone(12.7, 1.82, z, .06, .06, .14, CLARO, 0, 10); M.bola(12.7, 2.1, z, .16, CLARO, 0, .2); }
+    const x = 12.7, z = 4.9; H.eixo = [x, z]; M.cone(x, 0, z, .85, .75, .3, ESCURO, 0, 40); M.aro(x, .3, z, .7, .03, c); X.cone(x, .32, z, .4, .85, 1.5, c, .5, 32, false); H.caixa(x - .36, .85, z - .16, .72, .78, .32, c, .03, .5); H.aro(x, 1.63, z, .19, .022, "#ffffff", .9, "z", 28); for (const b of [-.175, .165]) H.caixa(x - .18, 1.16, z + b, .36, .08, .012, "#ffffff", .01, 1); H.aro(x, 1.2, z, .72, .012, "#b8a7ff", .9);
+  },
 };
 function recepcaoModelo(M, H, X, G, s) {
   const c = s.accent; tapete(M, s, .8, 5.9, 4.6, 8.9); M.cone(7, 0, 6.3, 1.85, 1.8, .05, ESCURO, 0, 56); M.aro(7, .05, 6.3, 1.72, .035, c); M.aro(7, .05, 6.3, 1.25, .015, "#b8a7ff"); H.eixo = [7, 6.3]; X.cone(7, .06, 6.3, .5, 1, 1.1, c, .5, 32, false);
@@ -195,10 +215,11 @@ const CANTO = {
   tecnologia(M, x, s) { M.cone(x, .22, CZ, .5, .35, .4, ESCURO); for (const y of [-.28, 0, .28]) M.aro(x, 1.3 + y, CZ, y ? .46 : .55, .018, s.accent, 1, "y", 28); for (const e of ["x", "z"]) M.aro(x, 1.3, CZ, .55, .018, "#dfe6ff", 1, e, 28); },
   comercial(M, x, s) { for (let i = 0; i < 4; i++) M.caixa(x - .85 + i * .45, .22, CZ - .16, .34, .45 + i * .35, .32, i === 3 ? s.accent : mix("#5a4fa0", s.accent, .25 + i * .15), .06, i === 3 ? .8 : .2); },
   estoque(M, x, s) { for (const [a, y, k] of [[-.8, .22, .3], [0, .22, .1], [-.4, .8, .5]]) { M.y += y; pacote(M, x + a, 0, CZ - .36, .74, .56, .72, mix("#9a86dd", s.accent, k)); M.y -= y; } },
+  loja(M, x, s) { M.caixa(x - .8, .22, CZ - .3, 1.6, .75, .6, mix("#4a4290", s.accent, .2), .1); for (let k = 0; k < 6; k++) M.caixa(x - .9 + k * .3, 1.75, CZ - .45, .3, .08, .9, k % 2 ? "#f3f4ff" : s.accent, .01, .3); for (const a of [-.85, .8]) M.caixa(x + a, .22, CZ - .03, .05, 1.54, .06, METAL, .01); for (const [a, k] of [[-.55, "#b8a7ff"], [0, s.accent], [.5, "#f3f4ff"]]) { M.caixa(x + a - .14, .97, CZ - .1, .32, .36, .2, k, .02); M.aro(x + a + .02, 1.33, CZ, .08, .014, k, .3, "z", 16); } },
 };
 function predioModelo(M, H, X, G, md) {
   const n = md.empresas.length, cor = md.cor, alto = piso3d(n), NOITE = "#14142f", volta = (i, faz) => i ? M.virado(Math.PI, CX, CZ, faz) : faz();
-  M.caixa(CX - 7.4, -.5, CZ - 5.8, 14.8, .5, 11.6, "#24244e", 1.2); M.caixa(CX - 7.43, -.28, CZ - 5.83, 14.86, .06, 11.66, cor, 1.22, 1); M.caixa(CX - 6.6, -.85, CZ - 5, 13.2, .36, 10, NOITE, 1.2);
+  praca(M, cor);
   M.caixa(CX - 1.5, 0, CZ + MZ, 3, .03, 2.15, "#5a56a0", .05); for (const l of [-1, 1]) { M.caixa(CX + l * 1.62 - .04, .01, CZ + MZ + .3, .08, .05, 1.75, cor, .02, 1); M.caixa(CX + l * 4.4 - 2.2, 0, CZ + 4.35, 4.4, .28, .95, "#3a3a76", .3); M.caixa(CX + l * 4.4 - 2.05, .2, CZ + 4.5, 4.1, .16, .65, "#2f7a62", .25); }
   for (const [x, z, t] of [[-6.5, 2.6, 1.9], [6.5, 2.6, 1.9], [-6.5, -2.8, 1.7], [6.5, -2.8, 1.7], [-3.4, -4.9, 1.6], [3.4, -4.9, 1.6]]) planta(M, CX + x, CZ + z, t);
   for (let f = -1; f < n; f++) {
@@ -225,6 +246,178 @@ function predioModelo(M, H, X, G, md) {
   M.y = G.y = X.y = 0; H.eixo = [CX, CZ]; H.aro(CX, alto + 2.9, CZ, 2.5, .03, cor, 1, "y", 72); H.aro(CX, alto + 2.9, CZ, 2.15, .014, "#b8a7ff", .9, "y", 72); for (const [i, m] of md.empresas.entries()) { const a = i / n * TAU; H.bola(CX + Math.cos(a) * 2.5, alto + 2.9, CZ + Math.sin(a) * 2.5, .17, m.aberta ? m.cor : "#5a5a86", m.aberta ? 1 : .2, .17, 12); }
   X.aro(CX, -.6, CZ, 9.2, .03, cor, .9, "y", 120);
 }
+
+const AMARELO = "#ffcf7d", BRANCO = "#eef0ff", LARANJA = "#ffb27a";
+const CASA = {
+  galpao: { k: .62, alt: 7.2, alto: 6.7, quadro: [13.7, 4.35, 1], arquivo: [18.9, 3.2, 1], ribs: .55, tom: ["#3a3578", 0] },
+  consultorio: { k: .74, alt: 4.7, alto: 6.6, quadro: [2, 1.6, 1.1], arquivo: [15.3, 0, 1], ribs: 3.15, tom: ["#cfd3ff", .2] },
+  lanchonete: { k: .74, alt: 4.7, alto: 6.4, quadro: [5.5, 1.75, 1.1], arquivo: [15.5, 0, 1], ribs: 3.15, tom: ["#a0604a", .3] },
+};
+const ESTACOES = {
+  galpao: [{ de: "Recebimento", x: 2.5, z: 6.4 }, { de: "Conferência", x: 8.5, z: 9.5 }, { de: "Separação", x: 19.6, z: 8.7 }, { de: "Expedição", x: 8.3, z: 13 }, { de: "Manutenção", x: 20.6, z: 3.4 }, { de: "Escritório", x: 14.1, z: 1.9, y: 3.2, mesa: 1 }, { de: "Documentos", x: 18.3, z: 1.9, y: 3.2, mesa: 1 }],
+  consultorio: [{ de: "Agenda", x: 3.5, z: 8.2 }, { de: "Retornos", x: 6, z: 8.2 }, { de: "Odontologia", x: 7.5, z: 4.6 }, { de: "Estética", x: 15.2, z: 4.5 }, { de: "Materiais", x: 14.4, z: 7.9 }, { de: "Contas", x: 11.1, z: 10, mesa: 1 }, { de: "Documentos", x: 14.9, z: 10, mesa: 1 }],
+  lanchonete: [{ de: "Encomendas", x: 1.2, z: 5.6 }, { de: "Produção", x: 10.6, z: 2.9 }, { de: "Salão", x: 8.9, z: 11.3 }, { de: "Ingredientes", x: 14.7, z: 2.6 }, { de: "Higiene", x: 8.9, z: 1.1 }, { de: "Caixa", x: 11.3, z: 5.3 }, { de: "Documentos", x: 15, z: 5, mesa: 1 }],
+};
+function estacoes(m) {
+  const L = ESTACOES[m.decoracao], k = CASA[m.decoracao].k, livre = [...L.keys()], a = m.areas.slice(0, L.length);
+  const certo = a.map(x => { const i = livre.findIndex(j => L[j].de === x.nome); return i < 0 ? null : livre.splice(i, 1)[0]; });
+  return certo.map(v => { const d = L[v ?? livre.shift()], y = d.y || 0; return { ...d, p: (d.mesa ? [d.x + 1.12, y + 1.4, d.z + .5] : [d.x, y + 1.56, d.z]).map(n => n * k) }; });
+}
+const luzDe = (st, s) => st?.atraso ? LARANJA : st?.trabalho || st?.aberto ? s.accent : null;
+const juntos = (l, x, y, z, k, faz) => l.reduceRight((f, m) => () => m.parte(x, y, z, k, f), faz)();
+function pessoaEmPe(M, x, z, cor, i, ang) { M.virado(ang, x, z, () => { const y = M.y; for (const a of [-.2, .04]) M.caixa(x + a, 0, z - .1, .17, 1.15, .22, "#2b2b55", .06); M.y = y + .42; pessoa(M, x, z, cor, i); M.y = y; }); }
+function posto(M, G, d, s, st, viva, i) {
+  const { x, z } = d, a = .5, luz = viva && luzDe(st, s); M.y = G.y = d.y || 0;
+  M.cone(x, 0, z, .36, .3, .07, METAL, 0, 20); M.cone(x, .07, z, .055, .055, 1.15, METAL, 0, 10);
+  M.virado(a, x, z, () => { M.caixa(x - .62, 1.16, z - .06, 1.24, .82, .12, "#15152f", .05); M.quad([x - .55, 1.22, z + .066], [x + .55, 1.22, z + .066], [x + .55, 1.91, z + .066], [x - .55, 1.91, z + .066], [0, 0, 1], luz ? mix(luz, "#1a1a42", .2) : "#26264e", luz ? 1 : .3);
+    if (luz) for (let k = 0; k < 4; k++) { const l = .4 + (k * 37 + i * 13) % 50 / 100, y = 1.8 - k * .15; M.quad([x - .45, y - .05, z + .07], [x - .45 + l, y - .05, z + .07], [x - .45 + l, y, z + .07], [x - .45, y, z + .07], [0, 0, 1], k ? "#f3f4ff" : "#14142f", 1); } });
+  M.bola(x, 2.1, z, .1, luz || "#5a5a86", luz ? 2 : .2, .1, 10); if (viva && st?.trabalho) pessoaEmPe(G, x + 1.05, z - .15, luz, i, Math.PI + a); M.y = G.y = 0;
+}
+
+const cargas = s => [mix("#8f7fd0", s.accent, .4), "#b9a4e8", mix(s.accent, "#ffffff", .25), "#7568bd", "#d8a878"];
+function palete(M, x, y, z) { for (let a = 0; a < 3; a++) M.caixa(x, y, z + a * .52, 1.3, .1, .22, "#5b538f", .02); M.caixa(x, y + .1, z, 1.3, .05, 1.26, "#7a70b8", .03); }
+function carga(M, x, y, z, i, K) { palete(M, x, y, z); if (i % 2) pacote(M, x + .06, y + .15, z + .05, 1.18, .74, 1.16, K[i % 5]); else for (let a = 0; a < 2; a++) for (let b = 0; b < 2; b++) pacote(M, x + .06 + a * .6, y + .15, z + .05 + b * .6, .57, .42 + (a + b + i) % 2 * .22, .56, K[(i + a + b) % 5]); }
+function estante(M, x, z, n, niveis, s, K) {
+  const alto = niveis * 1.55 + .1;
+  for (let i = 0; i <= n; i++) for (const b of [0, 1.3]) { M.caixa(x + i * 2.95 - .06, 0, z + b, .12, alto, .12, "#6e6bb4", .02); M.caixa(x + i * 2.95 - .1, 0, z + b - .04, .2, .5, .2, AMARELO, .02, .4); }
+  for (let l = 0; l < niveis; l++) for (let i = 0; i < n; i++) { const y = l * 1.55, a = x + i * 2.95; if (l) for (const b of [.02, 1.32]) M.caixa(a, y - .14, z + b, 2.95, .13, .08, s.accent, .02, .8); for (let k = 0; k < 2; k++) if ((i * 3 + l * 2 + k) % 7 !== 6) carga(M, a + .13 + k * 1.4, y + .01, z + .06, i + l * 2 + k * 3, K); }
+}
+function esteira(M, X, x, z, w, s, K) {
+  const n = Math.round(w / 1.6); for (let i = 0; i <= n; i++) M.caixa(x + .15 + i * (w - .4) / n, 0, z + .1, .1, .8, .8, METAL, .03); M.caixa(x, .8, z, w, .16, 1, ESCURO, .1); M.caixa(x + .08, .96, z + .1, w - .16, .02, .8, "#4a478c", .08); for (const b of [-.01, .97]) M.caixa(x + .1, .86, z + b, w - .2, .04, .04, s.accent, .01, 1);
+  for (let i = 0; i < Math.floor(w / 1.45); i++) pacote(M, x + .35 + i * 1.45, .98, z + .2, .7 + i % 3 * .14, .36 + i % 2 * .16, .6, K[i % 5]); X.caixa(x + w * .6, .98, z - .05, .1, 1.05, 1.1, s.accent, .04, .7); M.caixa(x + w * .6 - .05, 2.03, z - .1, .2, .1, 1.2, CLARO, .05);
+}
+function caminhao(M, s) {
+  M.caixa(-.84, .5, 0, 1.68, 1.9, 3, mix("#8d86d8", s.accent, .3), .06); for (const a of [-.86, .84]) M.caixa(a, 1.3, .1, .02, .1, 2.8, s.accent, .005, 1); M.caixa(-.7, .36, .05, 1.4, .14, 4, ESCURO, .03); M.caixa(-.78, .42, 3.08, 1.56, 1.5, 1.1, CLARO, .16);
+  M.caixa(-.66, 1.06, 4.1, 1.32, .6, .1, "#15152f", .04); for (const a of [-.8, .77]) M.caixa(a, 1.1, 3.35, .03, .48, .55, "#15152f", .02); for (const a of [-.62, .38]) M.caixa(a, .6, 4.17, .24, .13, .03, AMARELO, .02, 1);
+  for (const z of [.55, 1.15, 3.6]) for (const a of [-.72, .72]) { M.aro(a, .32, z, .22, .1, "#17172f", 0, "x", 18); M.bola(a, .32, z, .13, METAL, 0, .13, 8); }
+}
+function empilhadeira(M, z = 0) {
+  M.caixa(1.2, .22, z, 1.45, .5, 1, AMARELO, .12); M.caixa(2.05, .7, z + .04, .6, .42, .92, AMARELO, .14); M.caixa(1.57, .72, z + .24, .46, .14, .52, ESCURO, .06); M.caixa(1.97, .84, z + .24, .1, .5, .52, ESCURO, .04); for (const x of [1.31, 2.45]) for (const b of [.04, .9]) M.caixa(x, .7, z + b, .06, 1.35, .06, ESCURO, .02); M.caixa(1.25, 2.03, z, 1.35, .07, 1, ESCURO, .05); M.bola(1.92, 2.16, z + .5, .08, AMARELO, 2, .08, 10);
+  for (const x of [1.45, 2.35]) for (const b of [-.02, 1.02]) { M.aro(x, .24, z + b, .16, .085, "#17172f", 0, "z", 18); M.bola(x, .24, z + b, .08, METAL, 0, .08, 8); } for (const b of [.2, .74]) { M.caixa(1.05, .1, z + b, .08, 2.25, .07, METAL, .02); M.caixa(0, .42, z + b - .03, 1.1, .05, .13, METAL, .02); } M.caixa(1.01, .42, z + .12, .06, .5, .76, METAL, .02); pacote(M, .05, .47, z + .05, .92, .7, .9, "#b9a4e8");
+}
+function drone(H, x, y, z, s, cor) { H.caixa(x - .32, y, z - .32, .64, .16, .64, CLARO, .2); H.bola(x, y + .02, z + .3, .07, s.accent, 2, .07, 10); pacote(H, x - .27, y - .5, z - .27, .54, .42, .54, cor); for (const [a, b] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) { H.virado(Math.atan2(-b, a), x, z, () => H.caixa(x + .2, y + .06, z - .03, .55, .05, .06, METAL, .02)); H.aro(x + a * .55, y + .14, z + b * .55, .3, .02, s.accent, 1, "y", 28); } }
+function dente(M, x, y, z, t, cor) { M.bola(x, y, z, .5 * t, "#ffffff", .45, .4 * t); for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { M.bola(x + a * .24 * t, y + .24 * t, z + b * .2 * t, .24 * t, "#ffffff", .45, .22 * t, 12); M.cone(x + a * .24 * t, y - .95 * t, z + b * .17 * t, .03 * t, .19 * t, .85 * t, "#ffffff", .45, 14); } M.aro(x, y - .1 * t, z, .85 * t, .025 * t, cor, 1); M.bola(x + .85 * t, y - .1 * t, z, .07 * t, "#ffffff", 2, .07 * t, 10); }
+function xicara(M, x, y, z, t, cor) { M.cone(x, y - .06 * t, z, .5 * t, .62 * t, .06 * t, BRANCO, .3, 28); M.cone(x, y, z, .26 * t, .46 * t, .56 * t, BRANCO, .3, 28); M.cone(x, y + .55 * t, z, .4 * t, .4 * t, .02 * t, "#7a4526", .2, 24); M.aro(x + .5 * t, y + .3 * t, z, .17 * t, .05 * t, BRANCO, .3, "z", 20); for (let i = 0; i < 3; i++) M.aro(x, y + (.85 + i * .24) * t, z, (.2 - i * .05) * t, .02 * t, cor, 1, "y", 24); }
+const MASSA = ["#e2a55c", "#cf8a43", "#f0c27e", "#b86f36"];
+function pao(M, x, y, z, i) { const k = MASSA[i % 4]; if (i % 3 === 0) M.bola(x, y + .1, z, .17, k, 0, .12, 10); else if (i % 3 === 1) M.caixa(x - .2, y, z - .1, .4, .16, .2, k, .1); else { M.cone(x, y, z, .13, .17, .13, "#8a5638", 0, 12); M.bola(x, y + .16, z, .16, i % 2 ? "#ffd3dc" : "#fff0d6", 0, .1, 10); } }
+function cadeiraDente(M, x, z, c) {
+  M.cone(x, 0, z, .62, .52, .1, METAL, 0, 28); M.cone(x, .1, z, .2, .2, .5, METAL, 0, 16); M.caixa(x - 1.55, .6, z - .42, 1.75, .2, .84, c, .15); for (let i = 0; i < 6; i++) M.caixa(x + .02 + i * .21, .63 + i * .13, z - .42, .36, .2, .84, c, .1); M.caixa(x + 1.3, 1.4, z - .28, .42, .2, .56, BRANCO, .1); for (const b of [-.62, .5]) M.caixa(x - .55, .95, z + b, .8, .09, .12, BRANCO, .04);
+  M.cone(x + 1, 0, z - 1.15, .24, .2, .06, METAL); M.cone(x + 1, .06, z - 1.15, .05, .05, 2.55, METAL, 0, 8); M.caixa(x, 2.54, z - 1.18, 1.04, .07, .07, METAL, .02); M.caixa(x, 2.54, z - 1.18, .07, .07, 1.2, METAL, .02); M.cone(x + .03, 2.34, z, .32, .14, .2, BRANCO, 0, 24); M.cone(x + .03, 2.32, z, .27, .27, .02, "#fff3d6", 1, 24);
+  M.cone(x - .8, 0, z + 1, .24, .2, .05, METAL); M.cone(x - .8, .05, z + 1, .045, .045, 1.05, METAL, 0, 8); M.caixa(x - 1.25, 1.1, z + .72, .95, .06, .52, BRANCO, .06); for (let k = 0; k < 4; k++) M.caixa(x - 1.14 + k * .2, 1.16, z + .82, .05, .03, .32, k % 2 ? c : METAL, .01, .3);
+}
+function forno(M, x, z) { M.caixa(x, 0, z, 2.2, 2.35, 1.2, "#4a4878", .08); for (let l = 0; l < 3; l++) { const y = .2 + l * .7; M.caixa(x + .14, y, z + 1.18, 1.92, .56, .05, "#15152f", .03); M.caixa(x + .24, y + .08, z + 1.215, 1.72, .36, .02, "#ff9a4d", .02, l ? 1.4 : 1); for (let k = 0; k < 4; k++) M.bola(x + .48 + k * .42, y + .17, z + 1.24, .13, MASSA[(k + l) % 4], .25, .09, 8); M.caixa(x + .3, y + .5, z + 1.24, 1.6, .035, .05, METAL, .01); } M.caixa(x + .7, 2.35, z + .2, .7, 2.3, .6, METAL, .05); }
+function mesinha(M, x, z, s, n = 2, i = 0) { M.cone(x, 0, z, .32, .28, .05, METAL, 0, 18); M.cone(x, .05, z, .05, .05, .95, METAL, 0, 8); M.cone(x, 1, z, .66, .66, .07, CLARO, 0, 28); M.cone(x - .2, 1.07, z + .1, .08, .12, .14, BRANCO, 0, 12); pao(M, x + .24, 1.08, z - .1, i); for (let k = 0; k < n; k++) cadeira(M, x + Math.sin(k * TAU / n + .5) * 1.15, z + Math.cos(k * TAU / n + .5) * 1.15, s, k * TAU / n + .5); }
+
+const INTERIOR = {
+  galpao(M, H, X, G, s) {
+    const c = s.accent, K = cargas(s); estante(M, .9, .35, 4, 3, s, K); estante(M, 4.6, 4.5, 2, 2, s, K);
+    for (let i = 0; i < 20; i++) M.caixa(1.2 + i * 1.05, .006, 7.35, .65, .016, .14, AMARELO, .02, .7); for (let i = 0; i < 6; i++) M.caixa(11.1, .006, 2.4 + i * .85, .14, .016, .5, AMARELO, .02, .7);
+    carga(M, 1.3, 0, 3, 1, K); carga(M, 1.3, 0, 4.5, 2, K); for (let i = 0; i < 4; i++) carga(M, 1 + i * 1.6, 0, 12.6, i + 1, K); for (let i = 0; i < 2; i++) carga(M, 1.8 + i * 1.6, 0, 11, i + 4, K);
+    M.caixa(3.4, .006, 8.1, 6.2, .016, 2.55, c, .2, .6); M.caixa(3.5, .014, 8.2, 6, .016, 2.35, "#2b2b55", .16); M.caixa(4, 1, 8.7, 3.4, .1, 1.15, CLARO, .12); for (const a of [4.15, 7.15]) for (const b of [8.8, 9.65]) M.caixa(a, 0, b, .1, 1, .1, METAL, .02);
+    pacote(M, 4.25, 1.1, 8.85, .8, .5, .7, K[4]); pacote(M, 5.25, 1.1, 8.9, .6, .36, .6, K[1]); M.caixa(6.2, 1.1, 8.85, .9, .1, .75, METAL, .08); pacote(M, 6.33, 1.2, 8.95, .62, .4, .55, K[2]); M.caixa(6.35, 1.13, 9.605, .6, .05, .02, c, .01, 2); X.cone(6.65, 1.2, 9.2, .5, .3, 1.2, c, .5, 24, false);
+    esteira(M, X, 11.4, 8.4, 7, s, K); for (let i = 0; i < 3; i++) { const x = 13 + i * 1.7; M.caixa(x, 0, 10.35, 1.5, .5, .7, mix("#4a4290", c, .2), .06); for (let k = 0; k < 3; k++) M.caixa(x + .1 + k * .46, .5, 10.45, .38, .26, .5, K[(i + k) % 5], .05); }
+    M.parte(14.6, 0, 12.2, 1.25, () => empilhadeira(M)); M.caixa(14.3, .006, 11.85, 4.4, .016, .1, AMARELO, .02, .6); M.caixa(14.3, .006, 13.85, 4.4, .016, .1, AMARELO, .02, .6);
+    M.caixa(13.2, 2.95, .1, 9.25, .25, 5.4, mix("#3a3878", c, .15), .06); M.caixa(13.15, 3, 5.47, 9.35, .09, .07, c, .02, 1); M.caixa(13.13, 3, .1, .07, .09, 5.4, c, .02, 1); for (const x of [13.4, 17.8, 22.1]) M.caixa(x - .13, 0, 5.1, .26, 2.95, .26, "#6e6bb4", .04); M.caixa(13.27, 0, .3, .26, 2.95, .26, "#6e6bb4", .04);
+    X.caixa(17.7, 3.2, 5.4, 4.7, 1, .06, "#9fdcff", .02, .6); X.caixa(13.2, 3.2, .15, .06, 1, 5.3, "#9fdcff", .02, .6); M.caixa(17.7, 4.2, 5.39, 4.7, .06, .08, METAL, .02); M.caixa(13.19, 4.2, .15, .08, .06, 5.3, METAL, .02); planta(M, 17.4, .8, 1, 3.2); planta(M, 21.7, 4.6, 1.1, 3.2);
+    for (let i = 0; i < 10; i++) { M.caixa(12.9 + i * .47, i * .32 + .16, 5.62, .5, .1, 1.1, "#7a78c0", .02); M.caixa(12.9 + i * .47, i * .32 + .26, 6.68, .06, 1, .06, METAL, .01); } M.caixa(17.6, 2.95, 5.5, .9, .25, 1.25, mix("#3a3878", c, .15), .04);
+    M.caixa(14.6, 0, .6, 4.6, .95, .95, "#4a4290", .06); M.caixa(14.5, .95, .55, 4.8, .1, 1.05, CLARO, .06); M.caixa(14.6, 1.3, .12, 4.6, 1.35, .08, "#2b2b5e", .03); for (let k = 0; k < 9; k++) M.caixa(14.85 + k * .48, 1.6 + k % 3 * .12, .2, .1, .7 - k % 3 * .15, .05, k % 3 ? METAL : AMARELO, .02, k % 3 ? 0 : .3); M.caixa(15, 2.72, .5, 3.8, .05, .12, "#fff3d6", .02, 1); M.caixa(15.4, 1.05, .8, .6, .3, .4, AMARELO, .06); M.caixa(17.6, 1.05, .8, .9, .22, .5, c, .06);
+    H.eixo = [10.4, 7.7]; drone(H, 13.3, 5.2, 7.7, s, K[4]);
+  },
+  consultorio(M, H, X, G, s) {
+    const c = s.accent, vidro = (x, z, w, d) => { X.caixa(x, .08, z, w, 2.4, d, "#bfe6ff", .02, .6); M.caixa(x, 0, z - .01, w, .08, d + .02, c, .02, .8); M.caixa(x, 2.48, z - .01, w, .06, d + .02, METAL, .02); };
+    vidro(9.25, .2, .08, 6.3); vidro(.2, 6.5, 6, .08); vidro(12.3, 6.5, 6.4, .08); tapete(M, s, .7, 1.3, 8.7, 6.1); tapete(M, s, 9.8, 1.3, 14.4, 6.1);
+    M.caixa(.5, 0, .15, 8, .95, .85, BRANCO, .06); M.caixa(.45, .95, .12, 8.1, .1, .95, CLARO, .06); for (let k = 0; k < 6; k++) M.caixa(.9 + k * 1.3, .72, 1.005, .7, .04, .02, c, .01, 1); M.caixa(6.9, 1.04, .35, .9, .04, .5, METAL, .1); M.cone(7.35, 1.05, .3, .04, .04, .4, METAL, 0, 8); M.caixa(7.32, 1.42, .3, .06, .05, .3, METAL, .02); for (let k = 0; k < 4; k++) M.cone(.9 + k * .28, 1.05, .5, .1, .1, .28 + k % 2 * .1, k % 2 ? c : "#9fdcff", .2, 14); cadeiraDente(M, 4.3, 3.9, c); M.cone(6.4, 0, 3.2, .32, .28, .05, METAL); M.cone(6.4, .05, 3.2, .05, .05, .55, METAL, 0, 8); M.cone(6.4, .6, 3.2, .36, .36, .14, s.seat, 0, 24);
+    for (const x of [10.55, 12.95]) for (const z of [3.62, 4.48]) M.caixa(x, .06, z, .08, .62, .08, METAL, .02); M.caixa(10.4, .62, 3.5, 2.8, .14, 1.16, BRANCO, .1); M.caixa(10.48, .76, 3.58, 1.85, .15, 1, mix(c, "#ff9fc4", .5), .14); M.caixa(12.28, .8, 3.58, .85, .34, 1, "#ffd3e2", .14); M.caixa(12.5, 1.12, 3.76, .5, .12, .64, "#ffffff", .1); M.cone(13.7, 0, 3.4, .3, .26, .06, METAL); M.cone(13.7, .06, 3.4, .04, .04, 2, METAL, 0, 8); M.aro(13.1, 2.1, 3.7, .36, .05, "#fff3d6", 1, "y", 28); M.caixa(13.1, 2.07, 3.38, .62, .05, .05, METAL, .02);
+    M.caixa(10, 0, .15, 4.6, .9, .7, BRANCO, .06); M.caixa(9.95, .9, .12, 4.7, .08, .78, "#ffd3e2", .06); for (let k = 0; k < 3; k++) { M.caixa(10.3 + k * 1.45, 1.25, .06, 1.1, 1.6, .06, "#8f9dff", .1, .35); M.aro(10.85 + k * 1.45, 2.05, .13, .62, .025, "#fff3d6", 1, "z", 32); } for (let k = 0; k < 9; k++) M.cone(10.3 + k * .47, .98, .45, .08, .06 + k % 2 * .02, .2 + k % 3 * .1, ["#ff9fc4", c, "#ffffff"][k % 3], .2, 12);
+    M.caixa(2.3, 0, 8.9, 5, 1.05, .9, BRANCO, .3); M.caixa(2.22, 1.05, 8.82, 5.16, .09, 1.05, mix(CLARO, c, .25), .35); M.caixa(2.6, .1, 9.8, 4.4, .05, .02, c, .01, 1); M.foto([2.9, .32, 9.815], [6.7, .32, 9.815], [6.7, .8, 9.815], [2.9, .8, 9.815], [0, 0, 1], FOTO.placa); planta(M, 6.9, 9.3, .5, 1.14);
+    sofa(M, -.55, 10.45, 3, mix("#5a4fa0", c, .4), -Math.PI / 2); M.cone(2.4, 0, 11, .4, .4, .42, METAL); M.cone(2.4, .42, 11, .5, .5, .06, CLARO, 0, 28); planta(M, .8, 8.1, 1.1); planta(M, 18, 7.4, 1.2); planta(M, 18, 11.8, 1.1);
+    M.caixa(10.4, 0, 6.75, 3, 2.35, .6, mix(BRANCO, c, .1), .05); for (let l = 0; l < 3; l++) { M.caixa(10.55, .2 + l * .7, 7.33, 2.7, .56, .04, "#23234a", .02); for (let k = 0; k < 6; k++) M.caixa(10.68 + k * .42, .24 + l * .7, 7.36, .28, .26 + (k + l) % 3 * .09, .1, ["#9fdcff", c, "#ffffff", "#ff9fc4"][(k + l) % 4], .03, .2); }
+    H.eixo = [9.2, 10.9]; M.cone(9.2, 0, 10.9, .95, .85, .3, ESCURO, 0, 40); M.aro(9.2, .3, 10.9, .78, .035, c); X.cone(9.2, .32, 10.9, .45, 1, 1.9, c, .5, 32, false); dente(H, 9.2, 1.75, 10.9, .85, c);
+  },
+  lanchonete(M, H, X, G, s) {
+    const c = s.accent, madeira = "#a8703f";
+    forno(M, .5, .2); forno(M, 2.95, .2); M.caixa(5.6, 0, .15, 2.7, .95, .85, CLARO, .05); M.caixa(5.55, .95, .12, 2.8, .1, .95, METAL, .05); M.caixa(6.2, 1.04, .32, 1, .04, .55, "#24244a", .1); M.cone(6.7, 1.05, .28, .04, .04, .5, CLARO, 0, 8); M.caixa(6.67, 1.52, .28, .06, .05, .32, CLARO, .02);
+    M.caixa(4.4, .95, 2.35, 5.2, .12, 1.15, madeira, .1); for (const x of [4.6, 9.2]) for (const z of [2.5, 3.2]) M.caixa(x, 0, z, .14, .95, .14, METAL, .02); for (let k = 0; k < 5; k++) M.bola(5 + k * .5, 1.18, 2.75 + k % 2 * .3, .2, "#f6e3c0", 0, .14, 12); M.cone(8, 1.07, 2.9, .22, .36, .26, METAL, 0, 20); M.caixa(8.7, 1.07, 2.6, .5, .5, .5, "#f3f4ff", .1); M.virado(.4, 7.4, 2.9, () => M.caixa(7.05, 1.08, 2.85, .75, .12, .12, "#d8b27a", .06));
+    M.caixa(10.9, 0, .2, 1.7, 2.8, 1, "#e6e8ff", .1); M.caixa(11.02, .25, 1.19, 1.46, 2.35, .03, "#9fdcff", .04, .75); for (let l = 0; l < 4; l++) for (let k = 0; k < 4; k++) M.caixa(11.12 + k * .34, .35 + l * .57, 1.2, .22, .34, .06, ["#ffffff", c, "#ff9d8a", AMARELO][(k + l) % 4], .04, .4); M.caixa(12.35, 1.2, 1.24, .05, .6, .05, METAL, .02);
+    for (const [x, y, z, t] of [[13, 0, .4, 0], [13.9, 0, .4, 1], [13.45, .62, .42, 2], [13.1, 0, 1.35, 1]]) { M.caixa(x, y, z, .85, .62, .75, t ? "#e9d7b4" : "#f3ead2", .22); M.caixa(x + .2, y + .2, z + .74, .45, .2, .02, c, .02, .3); }
+    M.caixa(2, 0, 5.4, 8, .85, 1.25, mix("#7a4a34", c, .15), .1); M.caixa(1.95, .85, 5.35, 8.1, .08, 1.35, madeira, .1); M.caixa(2.2, .12, 6.65, 7.6, .05, .02, c, .01, 1); M.foto([4, .24, 6.665], [8, .24, 6.665], [8, .72, 6.665], [4, .72, 6.665], [0, 0, 1], FOTO.placa);
+    for (let l = 0; l < 2; l++) { M.caixa(2.15, .97 + l * .42, 5.55 + l * .1, 7.7, .03, .9 - l * .3, l ? "#cfd6ff" : BRANCO, .02); for (let k = 0; k < 16; k++) for (let b = 0; b < 2 - l; b++) pao(M, 2.42 + k * .475, 1 + l * .42, 6.2 - b * .42 - l * .2, k + (k >> 2) + b); } X.caixa(2.08, .93, 5.45, 7.84, .95, 1.15, "#dff3ff", .05, .5); M.caixa(2.08, 1.87, 5.42, 7.84, .05, .6, METAL, .02); M.caixa(2.2, 1.83, 6, 7.6, .03, .05, "#fff3d6", .01, 1);
+    M.caixa(10.1, 0, 5.4, 1.9, 1.05, 1.25, mix("#7a4a34", c, .15), .1); M.caixa(10.05, 1.05, 5.35, 2, .08, 1.35, madeira, .1); M.caixa(10.3, 1.13, 5.9, .65, .14, .5, ESCURO, .05);
+    M.caixa(.2, 0, 7.1, .1, 2.7, 4.6, madeira, .03); for (let l = 0; l < 3; l++) { M.caixa(.3, .35 + l * .78, 7.1, 1.05 - l * .15, .08, 4.6, madeira, .03); for (let k = 0; k < 4; k++) { const z = 7.25 + k * 1.12; M.caixa(.38, .43 + l * .78, z, .85 - l * .15, .2, .98, "#8a5638", .08); for (let b = 0; b < 4; b++) pao(M, .6 + b % 2 * .3, .58 + l * .78, z + .25 + (b >> 1) * .42, k + l); } }
+    for (const [i, [x, z, n]] of [[4.1, 8.7, 3], [7.2, 8.9, 2], [5.4, 11.2, 3], [12.9, 10.7, 3], [16.4, 10.6, 3]].entries()) mesinha(M, x, z, s, n, i); for (const [x, z] of [[13, 7.3], [18.1, 4], [18.1, 8.7], [2, 11.8]]) planta(M, x, z, 1.1);
+    H.eixo = [10.5, 8.8]; M.cone(10.5, 0, 8.8, .9, .8, .3, ESCURO, 0, 40); M.aro(10.5, .3, 8.8, .74, .035, c); X.cone(10.5, .32, 8.8, .45, .95, 1.7, c, .5, 32, false); xicara(H, 10.5, 1.1, 8.8, 1, c);
+  },
+};
+function paredesCasa(tipo, s) {
+  const { k, alt: A, quadro, arquivo, ribs, tom } = CASA[tipo], P = [new Malha, new Malha, new Malha, new Malha], [fundo, frente, esq, dir] = P, W = LX / k, Z = LZ / k, cor = fundo.cor = s.accent, base = mix(mix(s.wallBack, "#3a3578", .28), ...tom), rod = mix(base, "#ffffff", .14);
+  juntos(P, 0, 0, 0, k, () => {
+    fundo.quad([0, 0, 0], [W, 0, 0], [W, A, 0], [0, A, 0], [0, 0, 1], base); frente.quad([0, 0, Z], [W, 0, Z], [W, A, Z], [0, A, Z], [0, 0, -1], base); esq.quad([0, 0, 0], [0, 0, Z], [0, A, Z], [0, A, 0], [1, 0, 0], base); dir.quad([W, 0, 0], [W, 0, Z], [W, A, Z], [W, A, 0], [-1, 0, 0], base);
+    for (const [M, z] of [[fundo, .01], [frente, Z - .06]]) { M.caixa(0, 0, z, W, .2, .05, rod, .01); M.caixa(.1, A - .15, z, W - .2, .06, .05, cor, .01, 1); for (let x = ribs; x < W; x += ribs) M.caixa(x, .2, z, .04, A - .4, .02, rod, .005); }
+    for (const [M, x] of [[esq, .01], [dir, W - .06]]) { M.caixa(x, 0, 0, .05, .2, Z, rod, .01); M.caixa(x, A - .15, .1, .05, .06, Z - .2, cor, .01, 1); for (let z = ribs; z < Z; z += ribs) M.caixa(x, .2, z, .02, A - .4, .04, rod, .005); }
+    quadroEm(fundo, ...quadro); arquivoEm(fundo, ...arquivo); frente.foto([W / 2 + 4, A * .42, Z - .08], [W / 2 - 4, A * .42, Z - .08], [W / 2 - 4, A * .42 + 1.92, Z - .08], [W / 2 + 4, A * .42 + 1.92, Z - .08], [0, 0, -1], FOTO.vidro);
+    const y0 = tipo === "galpao" ? 4.1 : 1, y1 = A - .6; dir.caixa(W - .1, y0 - .1, .8, .08, y1 - y0 + .2, Z - 1.6, rod, .03); dir.foto([W - .12, y0, .95], [W - .12, y0, Z - .95], [W - .12, y1, Z - .95], [W - .12, y1, .95], [-1, 0, 0], FOTO.cidade); for (let i = 1; i < 5; i++) dir.caixa(W - .17, y0, .95 + (Z - 1.9) * i / 5, .07, y1 - y0, .08, rod, .02);
+    if (tipo === "galpao") for (const [z, a] of [[2.4, 1.5], [10.6, 1]]) { /* docas com o caminhão encostado */
+      esq.caixa(.01, 0, z, .1, 3.9, 3.4, cor, .03, .8); esq.caixa(.05, 0, z + .14, .1, 3.76, 3.12, "#15152f", .02); esq.caixa(.09, .55, z + .4, .1, 2.5, 2.6, mix("#8d86d8", cor, .2), .04); esq.caixa(.13, .7, z + .55, .09, 2.2, 2.3, "#1d1d42", .03); for (let i = 0; i < 6; i++) pacote(esq, .2, .72 + (i > 2) * .72, z + .65 + i % 3 * .74, .5, .66, .68, cargas(s)[i % 5]); for (let y = 0; y < a; y += .26) esq.caixa(.16, 3.5 - y, z + .14, .07, .22, 3.12, "#56569a", .02);
+      esq.caixa(.12, 4.05, z + .9, .06, .3, 1.6, "#15152f", .04); esq.bola(.2, 4.2, z + 1.25, .11, "#6effc9", 2, .11, 10); esq.bola(.2, 4.2, z + 2.15, .11, LARANJA, .3, .11, 10); }
+    else { esq.caixa(.01, .9, 1.2, .08, 3, tipo === "lanchonete" ? 5 : 6, "#14142f", .03); const z1 = tipo === "lanchonete" ? 6.1 : 7.1; esq.foto([.1, 1, z1], [.1, 1, 1.3], [.1, 3.8, 1.3], [.1, 3.8, z1], [1, 0, 0], FOTO.arte); }
+  });
+  return P;
+}
+
+function praca(M, cor) { M.caixa(CX - 7.4, -.5, CZ - 5.8, 14.8, .5, 11.6, "#24244e", 1.2); M.caixa(CX - 7.43, -.28, CZ - 5.83, 14.86, .06, 11.66, cor, 1.22, 1); M.caixa(CX - 6.6, -.85, CZ - 5, 13.2, .36, 10, "#14142f", 1.2); }
+function janelas(M, md, x, y, z, n, w, h, passo, linha) { md.situacoes.slice(0, 8).forEach((st, i) => { const a = x + i % n * passo, b = y - Math.floor(i / n) * linha, luz = luzDe(st, md.estilo); M.caixa(a - .05, b - .05, z, w + .1, h + .1, .05, "#15152f", .02); M.caixa(a, b, z + .04, w, h, .02, luz ? mix(luz, "#ffffff", .15) : "#4b4d92", .01, luz ? 1 : .35); }); }
+const letreiro = (M, x, y, z, w) => { const h = w * 120 / 1016; M.caixa(x - .08, y - .08, z - .08, w + .16, h + .16, .1, "#14142f", .03); M.foto([x, y, z + .03], [x + w, y, z + .03], [x + w, y + h, z + .03], [x, y + h, z + .03], [0, 0, 1], FOTO.placa); };
+function carro(M, x, z, cor) { M.caixa(x - .75, .2, z - 1.5, 1.5, .5, 3, cor, .3); M.caixa(x - .62, .68, z - .95, 1.24, .46, 1.7, "#1b1b3e", .28); M.caixa(x - .56, 1.12, z - .8, 1.12, .05, 1.4, cor, .24); for (const a of [-.6, .35]) M.caixa(x + a, .4, z + 1.48, .26, .12, .04, "#fff3d6", .02, 1); for (const a of [-.7, .7]) for (const b of [-.95, .95]) M.aro(x + a, .24, z + b, .16, .09, "#14142a", 0, "x", 16); }
+const FACHADA = {
+  galpao(M, H, X, G, md) {
+    const s = md.estilo, c = s.accent, base = mix("#5b58a4", c, .16), rib = mix(base, "#ffffff", .16), K = cargas(s), z0 = -4.6, z1 = 1.2, zm = (z0 + z1) / 2, W = 5.5, y0 = 3.4, y1 = 5;
+    M.caixa(-W, 0, z0, 2 * W, y0, z1 - z0, base, .04); for (let x = -W + .25; x < W; x += .32) for (const z of [z0 - .03, z1 - .01]) M.caixa(x, .1, z, .1, y0 - .15, .04, rib, .01); for (let z = z0 + .25; z < z1; z += .32) for (const x of [-W - .03, W - .01]) M.caixa(x, .1, z, .04, y0 - .15, .1, rib, .01);
+    for (const l of [1, -1]) {
+      const za = l > 0 ? z1 + .35 : z0 - .35, n = norma([0, za - zm > 0 ? za - zm : zm - za, l * (y1 - y0)]), no = (x, t, e = 0) => [x, y0 - .08 + (y1 - y0 + .08) * t + n[1] * e, za + (zm - za) * t + n[2] * e];
+      const chapa = (a, b, t, u, e, cor, luz = 0) => M.quad(no(a, t, e), no(b, t, e), no(b, u, e), no(a, u, e), n, cor, luz); chapa(-W - .3, W + .3, 0, 1, 0, mix("#4a4790", c, .1)); for (let x = -W; x <= W; x += .5) chapa(x - .03, x + .03, 0, 1, .03, rib);
+      for (const x of [-4.4, 3.2]) chapa(x, x + 1.2, .15, .88, .05, "#ffe9bd", .8); for (let i = 0; i < 4; i++) for (let j = 0; j < 2; j++) { const x = -2.6 + i * 1.35, t = .14 + j * .4; chapa(x, x + 1.25, t, t + .36, .07, "#1d2a6b", .1); for (let k = 1; k < 4; k++) chapa(x + k * .31, x + k * .31 + .02, t, t + .36, .085, "#7f9dff", .5); chapa(x, x + 1.25, t + .17, t + .19, .085, "#7f9dff", .5); }
+      M.quad([l * W, y0, z1], [l * W, y0, z0], [l * W, y1 - .03, zm], [l * W, y1 - .03, zm], [l, 0, 0], base); M.caixa(-W - .3, y0 - .14, za - .04, 2 * W + .6, .08, .08, c, .02, 1); M.cone(l * (W + .02), y0 + .75, zm, .05, .05, .02, c); M.aro(l * (W + .03), y0 + .75, zm, .42, .04, c, 1, "x", 28);
+    }
+    M.caixa(-W - .3, y1 - .02, zm - .06, 2 * W + .6, .09, .12, c, .03, 1);
+    for (let i = 0; i < 3; i++) { const x = -5 + i * 2.35; M.caixa(x, 0, z1, 2, 2.3, .1, c, .03, .8); M.caixa(x + .1, 0, z1 + .04, 1.8, 2.2, .1, "#15152f", .02); if (i !== 1) for (let y = .05; y < (i ? 2.1 : .5); y += .25) M.caixa(x + .1, 2 - y, z1 + .11, 1.8, .21, .05, "#6d6bb8", .02); else { for (let k = 0; k < 4; k++) pacote(M, x + .2 + k % 2 * .8, .02 + (k > 1) * .62, z1 + .06, .72, .58, .5, K[k]); } for (const a of [-.04, 1.9]) M.caixa(x + a, 0, z1 + .1, .14, .7, .2, AMARELO, .03, .4); }
+    letreiro(M, -4.8, 2.52, z1 + .1, 6.4); M.parte(-4, 0, z1 + .2, .98, () => caminhao(M, s));
+    M.parte(-1.7, 0, 3.3, .72, () => empilhadeira(M)); for (let i = 0; i < 3; i++) M.parte(-6.8 + (i % 2) * .1, 0, -2.4 + i * 1.3, .75, () => carga(M, 0, 0, 0, i + 1, K)); for (const x of [-2.75, -.4, 1.95]) M.caixa(x, .004, z1 + .5, .08, .014, 3.6, AMARELO, .01, .6);
+    M.caixa(2.3, 0, z1 - .4, 3.4, 4, 1.7, "#3b3980", .1); M.caixa(2.25, 4, z1 - .45, 3.5, .14, 1.8, "#56529c", .1); M.caixa(2.23, 4.02, z1 - .47, 3.54, .06, 1.84, c, .1, 1); janelas(M, md, 2.5, 2.95, z1 + 1.29, 4, .66, .78, .78, 1.05); for (let k = 0; k < 2; k++) M.caixa(5.69, 1.95 + k * 1.05, z1 - .1, .03, .75, 1.1, "#4b4d92", .02, .5);
+    M.caixa(3.5, 0, z1 + 1.28, 1, 1.6, .08, c, .03, .85); M.caixa(3.57, 0, z1 + 1.33, .86, 1.52, .05, "#3f3f86", .02); M.caixa(3.2, 1.68, z1 + 1.28, 1.6, .08, .6, "#56529c", .03); for (const [x, z, t] of [[6.5, 2.6, 1.5], [6.6, -1.5, 1.7], [6.5, -4, 1.4], [-6.5, 2, 1.3]]) planta(M, x, z, t); M.caixa(2.4, 0, 3.7, 3.4, .24, .8, "#3a3a76", .2); M.caixa(2.5, .2, 3.8, 3.2, .14, .6, "#2f7a62", .2);
+    H.eixo = [0, -1]; drone(H, 3.4, 6, -1, s, K[4]);
+  },
+  consultorio(M, H, X, G, md) {
+    const s = md.estilo, c = s.accent, z0 = -4, z1 = 1.6, W = 4.9, rosa = mix(c, "#ff9fc4", .5);
+    M.caixa(-W - .2, 0, z0 - .2, 2 * W + .4, .16, z1 - z0 + .4, "#56529c", .3); M.y = .16; M.caixa(-W, 0, z0, 2 * W, 3, 2.7, BRANCO, .1); for (const l of [-W, W - .22]) M.caixa(l, 0, z1 - .22, .22, 3, .22, BRANCO, .04); M.caixa(.9, 0, z1 - .16, .14, 3, .14, BRANCO, .03);
+    for (let k = 0; k < 2; k++) { M.caixa(-W - .02, .9, z0 + .4 + k * 1.1, .05, 1.5, .8, "#9fb6ff", .05, .5); M.caixa(W - .03, .9, z0 + .4 + k * 1.1, .05, 1.5, .8, "#9fb6ff", .05, .5); }
+    X.caixa(-W + .05, 0, z0 + 2.7, 2 * W - .1, 3, z1 - z0 - 2.75, "#bfe6ff", .05); const f = z0 + 2.72; M.caixa(-W + .3, 2.6, f, 2 * W - .6, .06, .03, c, .01, 1);
+    M.parte(-4.3, 0, z1 - 1.55, .72, () => { M.caixa(0, 0, 0, 3.6, 1.05, .8, mix("#5a4fa0", c, .4), .3); M.caixa(-.06, 1.05, -.05, 3.72, .09, .92, CLARO, .3); M.caixa(.2, .2, .81, 3.2, .05, .02, c, .01, 1); M.caixa(.5, 1.14, .3, .8, .5, .05, "#15152f", .02); }); G.y = .16; G.parte(-2.6, 0, z1 - 1.75, .75, () => pessoaEmPe(G, 0, -.1, rosa, 0, Math.PI)); M.parte(3, 0, z1 - 1.3, .72, () => cadeiraDente(M, 0, 0, c)); planta(M, -.05, z1 - .7, .7);
+    M.caixa(-1, 0, z1 - .06, 1.7, 2.25, .1, c, .04, .85); for (const a of [-.93, -.1]) M.caixa(a, .02, z1 + .02, .76, 2.13, .05, "#5a5fb0", .03); for (const a of [-.24, -.05]) M.caixa(a, .8, z1 + .08, .05, .7, .04, "#ffffff", .02, 1);
+    M.y = 0; M.caixa(-W - .35, 3.16, z0 - .3, 2 * W + .7, .3, z1 - z0 + 1.1, BRANCO, .25); M.caixa(-W - .38, 3.24, z0 - .33, 2 * W + .76, .08, z1 - z0 + 1.16, c, .27, 1); M.caixa(-1.5, 2.5, z1 + .1, 2.7, .1, .9, rosa, .1, .3);
+    M.caixa(-4.6, 3.46, z0 + .3, 5.8, 1.55, 3.6, mix(BRANCO, "#b9b4ef", .4), .12); M.caixa(-4.7, 5.01, z0 + .2, 6, .14, 3.8, BRANCO, .15); M.caixa(-4.72, 5.04, z0 + .18, 6.04, .06, 3.84, c, .16, 1); janelas(M, md, -4.35, 3.85, z0 + 3.88, 7, .62, .8, .76, 1);
+    letreiro(M, -4.3, 3.56, z1 + .55, 5.4); for (const a of [-4.1, .9]) M.caixa(a, 3.44, z1 + .42, .1, .5, .08, METAL, .02);
+    M.caixa(5.9, 0, 3.6, .16, 2.9, .16, METAL, .03); M.caixa(5.4, 2.3, 3.6, 1.16, 1.16, .16, "#14142f", .1); for (const z of [3.575, 3.755]) { M.caixa(5.87, 2.46, z, .22, .84, .03, c, .03, 1); M.caixa(5.56, 2.77, z, .84, .22, .03, c, .03, 1); }
+    M.cone(3.1, 3.46, -1.4, .95, .85, .25, ESCURO, 0, 36); M.aro(3.1, 3.71, -1.4, .8, .035, c); X.cone(3.1, 3.72, -1.4, .4, .95, 1.9, c, .5, 32, false); H.eixo = [3.1, -1.4]; dente(H, 3.1, 5.15, -1.4, .95, c);
+    M.caixa(-1.15, .001, z1 + .3, 2, .03, 3.7, "#5a56a0", .05); for (const x of [2, 4.4]) M.caixa(x, .004, 2.7, .08, .014, 2.7, "#ffffff", .01, .7); carro(M, 3.25, 4.05, rosa);
+    M.caixa(-5.6, 0, 3.7, 3.9, .28, 1.1, "#3a3a76", .3); M.caixa(-5.45, .2, 3.82, 3.6, .16, .86, "#2f7a62", .25); for (let k = 0; k < 6; k++) M.bola(-5.1 + k * .58, .48, 4.2 + k % 2 * .2, .19, k % 2 ? "#ff9fc4" : "#6cc79c", 0, .18, 10); for (const [x, z, t] of [[-6.4, 1.4, 1.6], [-6.4, -3, 1.6], [6.4, -.8, 1.7], [6.4, -4, 1.5]]) planta(M, x, z, t);
+  },
+  lanchonete(M, H, X, G, md) {
+    const s = md.estilo, c = s.accent, tijolo = mix("#a35d48", c, .12), claro = mix(tijolo, "#ffffff", .16), madeira = "#a8703f", z0 = -4.2, z1 = 1.1, W = 4.8;
+    M.caixa(-W - .2, 0, z0 - .2, 2 * W + .4, .16, z1 - z0 + .4, "#56529c", .2); M.y = .16; M.caixa(-W, 0, z0, 2 * W, 3.2, 2.6, tijolo, .05);
+    for (let l = 0; l < 8; l++) for (let k = 0; k < 9; k++) { const x = -W + .15 + k * 1.05 + l % 2 * .5; if (x < W - .7) M.caixa(x, .15 + l * .37, z0 - .025, .6, .16, .03, claro, .01); for (const a of [-W - .025, W - .005]) if (k < 2) M.caixa(a, .15 + l * .37, z0 + .2 + k * 1.05 + l % 2 * .4, .03, .16, .6, claro, .01); }
+    for (const a of [-W, W - .35]) M.caixa(a, 0, z1 - .35, .35, 3.2, .35, tijolo, .04); X.caixa(-W + .1, 0, z0 + 2.6, 2 * W - .2, 2.9, z1 - z0 - 2.65, "#ffe2b0", .03); M.caixa(-W, 2.85, z0, 2 * W, .35, z1 - z0, tijolo, .05);
+    for (const x of [-4.2, -2.5]) M.parte(x, 0, z0 + 1.9, .7, () => forno(M, 0, 0)); M.caixa(-W + .4, 0, z1 - .75, 5.2, .6, .6, madeira, .05); for (let l = 0; l < 2; l++) for (let k = 0; k < 12; k++) pao(M, -4.2 + k * .42, .6 + l * .4, z1 - .4 - l * .2, k + l + (k >> 2)); M.caixa(-W + .4, .96, z1 - .74, 5.2, .04, .3, madeira, .01); G.y = .16; G.parte(-.7, 0, z0 + 3.6, .75, () => pessoaEmPe(G, 0, 0, c, 1, Math.PI)); M.caixa(3, 0, z0 + 2.75, 1.4, 1.9, .5, "#e6e8ff", .06); M.caixa(3.1, .2, z0 + 3.24, 1.2, 1.55, .03, "#9fdcff", .03, .7);
+    M.caixa(1.4, 0, z1 - .08, 1.5, 2.25, .12, madeira, .04); M.caixa(1.52, .1, z1 + .02, 1.26, 2.05, .05, "#6a4a7c", .03); M.caixa(1.62, .7, z1 + .05, 1.06, 1.35, .03, "#ffe2b0", .03, .7); M.caixa(1.6, .3, z1 + .08, .05, .7, .05, c, .02, 1);
+    for (let k = 0; k < 20; k++) { const x = -W - .1 + k * .49, k2 = k % 2 ? "#fff6e6" : c; M.quad([x, 2.32, z1 + 1.35], [x + .49, 2.32, z1 + 1.35], [x + .49, 2.88, z1], [x, 2.88, z1], [0, .92, .38], k2, .12); M.caixa(x, 2.12, z1 + 1.33, .49, .22, .04, k2, .02, .12); } M.y = 0;
+    M.caixa(-W - .25, 3.36, z0 - .2, 2 * W + .5, .26, z1 - z0 + .5, "#56406a", .1); M.caixa(-W - .28, 3.42, z0 - .23, 2 * W + .56, .07, z1 - z0 + .56, c, .12, 1); letreiro(M, -4.4, 3.84, z1 + .1, 6.2); for (const a of [-4.1, 1.4]) M.caixa(a, 3.6, z1 - .02, .1, .5, .08, METAL, .02); for (let k = 0; k < 15; k++) M.bola(-4.45 + k * .45, 4.72, z1 + .1, .055, "#ffe2b0", 2, .055, 8);
+    M.caixa(-3.9, 3.6, z0 + .6, .9, 1.5, .9, tijolo, .04); M.caixa(-4, 5.1, z0 + .5, 1.1, .16, 1.1, claro, .04); for (let k = 0; k < 4; k++) X.bola(-3.45 + k * .16, 5.6 + k * .4, z0 + 1.05, .24 + k * .07, "#ffffff", .4, .2 + k * .06, 12); M.cone(3.3, 3.6, -1.6, .95, .85, .25, ESCURO, 0, 36); M.aro(3.3, 3.85, -1.6, .8, .035, c); X.cone(3.3, 3.86, -1.6, .4, .95, 1.6, c, .5, 32, false); H.eixo = [3.3, -1.6]; xicara(H, 3.3, 4.35, -1.6, 1.05, c);
+    for (const x of [-6, 6]) { M.cone(x, 0, 4.7, .18, .14, .08, METAL); M.cone(x, .08, 4.7, .05, .05, 2.9, METAL, 0, 8); } const q = md.situacoes.slice(0, 8), n = q.length + 1, cai = t => 2.95 - Math.sin(t * Math.PI) * .45; for (let i = 0; i < 24; i++) { const a = i / 24, b = (i + 1) / 24; M.quad([-6 + 12 * a, cai(a), 4.7], [-6 + 12 * b, cai(b), 4.7], [-6 + 12 * b, cai(b) + .03, 4.7], [-6 + 12 * a, cai(a) + .03, 4.7], [0, 0, 1], METAL); }
+    q.forEach((st, i) => { const t = (i + 1) / n, x = -6 + 12 * t, y = cai(t), luz = luzDe(st, s); M.cone(x, y - .12, 4.7, .06, .04, .12, METAL, 0, 10); M.bola(x, y - .25, 4.7, .16, luz || "#6b6796", luz ? 2 : .25, .18, 14); });
+    for (const [i, x] of [-4.6, -1.8, 4.7].entries()) { M.parte(x, 0, 3.6, .72, () => mesinha(M, 0, 0, s, 2, i)); M.cone(x, .7, 3.6, .03, .03, 1.2, METAL, 0, 8); for (let k = 0; k < 8; k++) { const a = k * TAU / 8, b = (k + 1) * TAU / 8, R = 1.02, k2 = k % 2 ? "#fff6e6" : c; M.quad([x + Math.cos(a) * R, 1.68, 3.6 + Math.sin(a) * R], [x + Math.cos(b) * R, 1.68, 3.6 + Math.sin(b) * R], [x, 2.08, 3.6], [x, 2.08, 3.6], norma([Math.cos((a + b) / 2) * .4, 1, Math.sin((a + b) / 2) * .4]), k2, .12); } }
+    M.caixa(1.3, .001, z1 + .3, 1.7, .03, 4.2, "#5a56a0", .05); for (const [x, z, t] of [[-6.4, .6, 1.6], [-6.4, -3.6, 1.6], [6.4, -.4, 1.6], [6.4, -3.9, 1.6], [.6, 2, .9]]) planta(M, x, z, t);
+  },
+};
+function casaModelo(M, H, X, G, md) { praca(M, md.cor); X.aro(CX, -.6, CZ, 9.2, .03, md.cor, .9, "y", 120); juntos([M, H, X, G], CX, 0, CZ, 1, () => FACHADA[md.casa](M, H, X, G, md)); H.eixo = [H.eixo[0] + CX, H.eixo[1] + CZ]; }
 
 const VERT = `#version 300 es
 layout(location=0) in vec3 p;layout(location=1) in vec3 n;layout(location=2) in vec4 c;layout(location=3) in vec2 u;
@@ -269,17 +462,18 @@ function enviar(m) { const vao = gl.createVertexArray(), b = gl.createBuffer(); 
 const desenha = (m, u, matriz = PARADO) => { if (!m.n) return; gl.uniformMatrix4fv(u, false, matriz); gl.bindVertexArray(m.vao); gl.drawArrays(gl.TRIANGLES, 0, m.n); };
 function carregar(md) {
   if (malhas) for (const m of [malhas.M, malhas.H, malhas.X, malhas.G, ...malhas.P]) { gl.deleteBuffer(m.b); gl.deleteVertexArray(m.vao); }
-  const s = md.estilo, M = new Malha, H = new Malha, X = new Malha, G = new Malha, r = md.predio ? 7.5 + md.alto * .5 : 10.5, meio = md.predio ? md.alto / 2 : 0; if (md.predio) predioModelo(M, H, X, G, md); else { piso(M, s); orbita(X, s.accent); }
+  const s = md.estilo, M = new Malha, H = new Malha, X = new Malha, G = new Malha, r = md.predio ? 7.5 + md.alto * .5 : 10.5, meio = md.predio ? md.alto / 2 : 0; if (md.casa) casaModelo(M, H, X, G, md); else if (md.predio) predioModelo(M, H, X, G, md); else { piso(M, s); orbita(X, s.accent); }
   LP = mul(caixaOrto(r, 1, 80), olhar([CX + SOL[0] * 32, meio + SOL[1] * 32, CZ + SOL[2] * 32], [CX, meio, CZ]));
-  if (md.predio); else if (md.lista) recepcaoModelo(M, H, X, G, s); else { TIPOS[md.decoracao](M, H, X, s); md.mesas.forEach((d, i) => mesa(M, G, d, s, md.situacoes[i], md.aberta, i)); planta(M, 3.6, .75, 1.1); planta(M, 13.4, .95, 1.1); if (md.decoracao !== "estoque") planta(M, 13.3, 8.6, 1.1); }
-  malhas = { M: enviar(M), H: enviar(H), X: enviar(X), G: enviar(G), P: md.predio ? [] : paredes(s, !md.lista).map(enviar), eixo: H.eixo };
+  if (md.predio); else if (md.lista) recepcaoModelo(M, H, X, G, s); else if (CASA[md.decoracao]) { const k = CASA[md.decoracao].k; juntos([M, H, X, G], 0, 0, 0, k, () => { INTERIOR[md.decoracao](M, H, X, G, s); md.mesas.forEach((d, i) => { if (!d.mesa) return posto(M, G, d, s, md.situacoes[i], md.aberta, i); M.y = G.y = d.y || 0; mesa(M, G, { x: d.x, y: d.z }, s, md.situacoes[i], md.aberta, i); M.y = G.y = 0; }); }); H.eixo = H.eixo.map(v => v * k); }
+  else { TIPOS[md.decoracao](M, H, X, s); md.mesas.forEach((d, i) => mesa(M, G, d, s, md.situacoes[i], md.aberta, i)); planta(M, 3.6, .75, 1.1); planta(M, 13.4, .95, 1.1); if (md.decoracao !== "estoque") planta(M, 13.3, 8.6, 1.1); }
+  malhas = { M: enviar(M), H: enviar(H), X: enviar(X), G: enviar(G), P: md.predio ? [] : (CASA[md.decoracao] ? paredesCasa(md.decoracao, s) : paredes(s, !md.lista)).map(enviar), eixo: H.eixo };
   gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, telas(md)); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
   const af = gl.getExtension("EXT_texture_filter_anisotropic"); if (af) gl.texParameterf(gl.TEXTURE_2D, af.TEXTURE_MAX_ANISOTROPY_EXT, 8);
   gl.bindTexture(gl.TEXTURE_2D, null); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.viewport(0, 0, 2048, 2048); gl.clear(gl.DEPTH_BUFFER_BIT); gl.useProgram(ps); gl.uniformMatrix4fv(U.sVP, false, LP); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 3); desenha(malhas.M, U.sM); desenha(malhas.G, U.sM); gl.disable(gl.POLYGON_OFFSET_FILL); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
 }
 
 let atual = null, yaw = PADRAO.yaw, pitch = PADRAO.pitch, zoom = 1, abertura = 0, sozinho = false, impulso = 0, arrasto = null, visivel = true, quadroId = 0, ultimo = 0, medida = null, alvo = null;
-const padrao = () => atual?.modelo.predio ? FRENTE : PADRAO, sobeAte = () => atual?.modelo.predio ? .9 : 1.25, desceAte = () => atual?.modelo.predio ? .06 : .2;
+const padrao = () => atual?.modelo.casa ? RUA : atual?.modelo.predio ? FRENTE : PADRAO, sobeAte = () => atual?.modelo.predio ? .9 : 1.25, desceAte = () => atual?.modelo.predio ? .06 : .2;
 const pedir = () => { if (!quadroId && atual) quadroId = requestAnimationFrame(passo); };
 const mexendo = () => !!(abertura || sozinho || arrasto?.on || alvo || Math.abs(impulso) > .0004);
 function parar() { abertura = 0; impulso = 0; alvo = null; if (atual) atual.caixa.classList.remove("girando"); }
@@ -296,7 +490,7 @@ function passo(t) {
 function pintar(tempo) {
   const { caixa, modelo: md } = atual, w = tela.clientWidth, h = tela.clientHeight; if (!w || !h) return;
   const dpr = Math.min(2, devicePixelRatio || 1), W = Math.round(w * dpr), Hh = Math.round(h * dpr); if (tela.width !== W || tela.height !== Hh) { tela.width = W; tela.height = Hh; }
-  const t = .24, asp = w / h, cheio = md.predio ? Math.max(9.4 / (t * asp), ((md.alto / 2 + .6) * Math.cos(pitch) + 8 * Math.sin(pitch)) / t) + 4 : Math.max(8.7 / (t * asp), (7.9 * Math.sin(pitch) + 2.1 * Math.cos(pitch)) / t) + 3, dist = cheio / zoom, foco = [CX, md.predio ? md.alto / 2 - .5 : .75, CZ], cp = Math.cos(pitch), dir = [Math.sin(yaw) * cp, Math.sin(pitch), Math.cos(yaw) * cp], cam = foco.map((v, i) => v + dir[i] * dist), VP = mul(lente(t, asp, 2, 140), olhar(cam, foco)), a = calmo() ? .6 : tempo;
+  const t = .24, asp = w / h, sobra = md.sobra || 0, cheio = md.predio ? Math.max(9.4 / (t * asp), ((md.alto / 2 + .6) * Math.cos(pitch) + 8 * Math.sin(pitch)) / t) + 4 : Math.max(8.7 / (t * asp), (7.9 * Math.sin(pitch) + (2.1 + sobra * .6) * Math.cos(pitch)) / t) + 3, dist = cheio / zoom, foco = [CX, md.predio ? md.alto / 2 - .5 : .75 + sobra * .3, CZ], cp = Math.cos(pitch), dir = [Math.sin(yaw) * cp, Math.sin(pitch), Math.cos(yaw) * cp], cam = foco.map((v, i) => v + dir[i] * dist), VP = mul(lente(t, asp, 2, 140), olhar(cam, foco)), a = calmo() ? .6 : tempo;
   gl.viewport(0, 0, W, Hh); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.useProgram(pg);
   gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, mapa); gl.uniform1i(U.T, 0); gl.uniform1i(U.S, 1);
   gl.uniformMatrix4fv(U.VP, false, VP); gl.uniformMatrix4fv(U.LP, false, LP); gl.uniform3fv(U.cam, cam); gl.uniform3fv(U.sol, SOL); gl.uniform3fv(U.cor, rgb(md.cor)); gl.uniform1f(U.vida, md.aberta === false ? 0 : 1); gl.uniform1f(U.tempo, a); gl.uniform1f(U.torre, md.predio ? 1 : 0);
@@ -307,11 +501,12 @@ function pintar(tempo) {
   gl.depthMask(false); gl.uniform1f(U.alfa, md.predio ? .075 : .2); if (md.aberta !== false) desenha(malhas.X, U.M); gl.depthMask(true);
   gl.bindTexture(gl.TEXTURE_2D, null); gl.bindVertexArray(null);
   const proj = (x, y, z) => { const q = VP[3] * x + VP[7] * y + VP[11] * z + VP[15]; return [(VP[0] * x + VP[4] * y + VP[8] * z + VP[12]) / q * 50 + 50, 50 - (VP[1] * x + VP[5] * y + VP[9] * z + VP[13]) / q * 50, q]; };
-  atual.andares.forEach((b, i) => { /* cada botão cobre a frente do seu andar, qualquer que seja o lado */
+  if (md.casa) for (const b of atual.andares) { const q = [-1, 1].flatMap(k => [[-4.6, 0], [2, 0], [-4.6, 1], [2, 1]].map(([l, a]) => proj(CX + k * 5.4, a * (md.alto - 1.6), CZ + l))), X = q.map(p => p[0]), Y = q.map(p => p[1]), x = Math.min(...X), y = Math.min(...Y); b.style.left = x + "%"; b.style.top = y + "%"; b.style.width = Math.max(...X) - x + "%"; b.style.height = Math.max(...Y) - y + "%"; }
+  else atual.andares.forEach((b, i) => { /* cada botão cobre a frente do seu andar, qualquer que seja o lado */
     const n = md.empresas.length, f = i < n ? n - 1 - i : -1, y0 = piso3d(f), y1 = piso3d(f + 1), q = [[-1, -1], [-1, 1], [1, 1], [1, -1]].map(([k, l]) => proj(CX + k * (MX + .2), (y0 + y1) / 2, CZ + l * (MZ + .2))), xs = q.map(p => p[0]), v = Math.min(MX / Math.max(.01, Math.abs(s)), MZ / Math.max(.01, Math.abs(c))), X = CX + s * v, Z = CZ + c * v, a = proj(X, y1, Z)[1], z = proj(X, y0, Z)[1], x0 = Math.min(...xs);
     b.style.left = x0 + "%"; b.style.width = Math.max(...xs) - x0 + "%"; b.style.top = a + "%"; b.style.height = z - a + "%"; });
-  atual.botoes.forEach((b, i) => { const d = md.mesas[i]; if (!d) return; const p = proj(d.x + 1.12, 1.35, d.y + .5); b.style.left = p[0] + "%"; b.style.top = p[1] + "%"; b.style.zIndex = 200 - Math.round(p[2] * 2); });
-  atual.fixos.forEach((b, i) => { const [x1, x2, y1, y2] = [[5, 9, .95, 2.95], [10.25, 13.3, .1, 3.05]][i], v = [proj(x1, y1, .1), proj(x2, y1, .1), proj(x2, y2, .1), proj(x1, y2, .1)], X = v.map(p => p[0]), Y = v.map(p => p[1]), x = Math.min(...X), y = Math.min(...Y); b.style.visibility = c > .25 ? "visible" : "hidden"; b.style.left = (x + Math.max(...X)) / 2 + "%"; b.style.top = (y + Math.max(...Y)) / 2 + "%"; b.style.width = Math.max(...X) - x + "%"; b.style.height = Math.max(...Y) - y + "%"; b.style.zIndex = 0; });
+  atual.botoes.forEach((b, i) => { const d = md.mesas[i]; if (!d) return; const p = proj(...(d.p || [d.x + 1.12, 1.35, d.y + .5])); b.style.left = p[0] + "%"; b.style.top = p[1] + "%"; b.style.zIndex = 200 - Math.round(p[2] * 2); });
+  atual.fixos.forEach((b, i) => { const [x1, x2, y1, y2] = (md.fixos || [[5, 9, .95, 2.95], [10.25, 13.3, .1, 3.05]])[i], v = [proj(x1, y1, .1), proj(x2, y1, .1), proj(x2, y2, .1), proj(x1, y2, .1)], X = v.map(p => p[0]), Y = v.map(p => p[1]), x = Math.min(...X), y = Math.min(...Y); b.style.visibility = c > .25 ? "visible" : "hidden"; b.style.left = (x + Math.max(...X)) / 2 + "%"; b.style.top = (y + Math.max(...Y)) / 2 + "%"; b.style.width = Math.max(...X) - x + "%"; b.style.height = Math.max(...Y) - y + "%"; b.style.zIndex = 0; });
 }
 const perto = () => { const v = Math.round((yaw - padrao().yaw) / TAU) * TAU + padrao().yaw; return { yaw: v, pitch: padrao().pitch }; };
 function comando(q, b) {
@@ -322,7 +517,7 @@ function comando(q, b) {
   if (q === "mais") zoom = Math.min(2.2, zoom * 1.25); if (q === "menos") zoom = Math.max(1, zoom / 1.25);
   if (q === "auto") sozinho = !era; pintaGiro(); pedir();
 }
-function pintaGiro() { const b = atual?.giro.querySelector("[data-giro=auto]"); if (b) { b.textContent = sozinho ? "Parar" : (atual.modelo.predio ? "Girar sozinho" : "Girar sozinha"); b.setAttribute("aria-pressed", String(sozinho)); } }
+function pintaGiro() { const b = atual?.giro.querySelector("[data-giro=auto]"); if (b) { b.textContent = sozinho ? "Parar" : (atual.modelo.predio && !atual.modelo.casa ? "Girar sozinho" : "Girar sozinha"); b.setAttribute("aria-pressed", String(sozinho)); } }
 function ligar(caixa) {
   let soltou = 0;
   caixa.addEventListener("pointerdown", ev => { if (ev.button) return; parar(); arrasto = { x: ev.clientX, y: ev.clientY, on: false, t: ev.timeStamp }; });
@@ -338,11 +533,11 @@ function ligar(caixa) {
 let medidor = null, olheiro = null;
 function montar(caixa, modelo, chave) {
   if (!iniciar() || gl.isContextLost()) return false;
-  const nova = atual?.chave !== chave; caixa.removeAttribute("aria-hidden"); if (modelo.predio) caixa.style.aspectRatio = limita(9.4 / (modelo.alto / 2 + 2.2), .6, .92); caixa.classList.add("g3d"); caixa.querySelector("canvas:not(.c3d)")?.remove(); caixa.prepend(tela);
+  const nova = atual?.chave !== chave; caixa.removeAttribute("aria-hidden"); if (modelo.predio) caixa.style.aspectRatio = limita(9.4 / (modelo.alto / 2 + 2.2), .6, modelo.casa ? 1.35 : .92); caixa.classList.add("g3d"); caixa.querySelector("canvas:not(.c3d)")?.remove(); caixa.prepend(tela);
   if (atual?.caixa !== caixa) { caixa.tabIndex = 0; caixa.setAttribute("role", "group"); ligar(caixa); arrasto = null; }
-  caixa.setAttribute("aria-label", `${modelo.predio ? "Prédio" : modelo.lista ? "Recepção" : "Sala"} em 3D. Arraste para girar em 360 graus ou use as setas do teclado.`);
-  let giro = caixa.nextElementSibling; if (!giro?.classList.contains("giro")) { giro = document.createElement("div"); giro.className = "giro"; giro.setAttribute("role", "group"); giro.setAttribute("aria-label", modelo.predio ? "Girar o prédio" : "Girar a sala"); giro.innerHTML = [["esq", "↺", "Girar para a esquerda"], ["dir", "↻", "Girar para a direita"], ["auto", "Girar sozinha"], ["centro", "Centralizar"], ["menos", "−", "Afastar"], ["mais", "+", "Aproximar"]].map(([q, t, n]) => `<button type="button" data-giro="${q}"${n ? ` aria-label="${n}" title="${n}"` : ""}>${t}</button>`).join(""); caixa.after(giro); giro.addEventListener("click", ev => { const b = ev.target.closest("[data-giro]"); if (b) comando(b.dataset.giro, b); }); }
-  caixa.querySelector(".fechada")?.remove(); if (modelo.aberta === false) caixa.insertAdjacentHTML("beforeend", '<b class="fechada">Escritório fechado</b>');
+  caixa.setAttribute("aria-label", `${modelo.casa ? "Fachada" : modelo.predio ? "Prédio" : modelo.lista ? "Recepção" : "Sala"} em 3D. Arraste para girar em 360 graus ou use as setas do teclado.`);
+  let giro = caixa.nextElementSibling; if (!giro?.classList.contains("giro")) { giro = document.createElement("div"); giro.className = "giro"; giro.setAttribute("role", "group"); giro.setAttribute("aria-label", modelo.casa ? "Girar a fachada" : modelo.predio ? "Girar o prédio" : "Girar a sala"); giro.innerHTML = [["esq", "↺", "Girar para a esquerda"], ["dir", "↻", "Girar para a direita"], ["auto", "Girar sozinha"], ["centro", "Centralizar"], ["menos", "−", "Afastar"], ["mais", "+", "Aproximar"]].map(([q, t, n]) => `<button type="button" data-giro="${q}"${n ? ` aria-label="${n}" title="${n}"` : ""}>${t}</button>`).join(""); caixa.after(giro); giro.addEventListener("click", ev => { const b = ev.target.closest("[data-giro]"); if (b) comando(b.dataset.giro, b); }); }
+  caixa.querySelector(".fechada")?.remove(); if (modelo.aberta === false) caixa.insertAdjacentHTML("beforeend", `<b class="fechada">${modelo.casa || CASA[modelo.decoracao] ? "Fechado" : "Escritório fechado"}</b>`);
   atual = { caixa, giro, modelo, chave, andares: modelo.predio ? [...caixa.querySelectorAll(".andar")] : [], botoes: [...caixa.querySelectorAll(".mesa:not(.larga)")], fixos: [...caixa.querySelectorAll(".mesa.larga")] };
   carregar(modelo);
   if (nova) { parar(); sozinho = false; zoom = 1; yaw = padrao().yaw; pitch = padrao().pitch; if (!calmo() && !(modelo.predio && jaAbriu.has(chave))) { jaAbriu.add(chave); abertura = 1; caixa.classList.add("girando"); } } else if (abertura) caixa.classList.add("girando");
@@ -355,7 +550,8 @@ return { montar, livre: caixa => !tela?.isConnected || atual?.caixa === caixa };
 const palcos = [], montar = (caixa, modelo, chave) => { let p = palcos.find(x => x.livre(caixa)); if (!p) palcos.push(p = Palco()); return p.montar(caixa, modelo, chave); };
 globalThis.Sala3D = {
   predio: (caixa, e, situacoes) => { const m = { nome: e.predio.nome, cor: e.predio.cor, decoracao: "consultoria" }; return montar(caixa, { ...m, decoracao: "predio", predio: true, alto: piso3d(e.empresas.length) + 3.2, mesas: [], quadro: [], estilo: D.estilo(m), empresas: e.empresas.map(x => ({ ...x, estilo: D.estilo(x), situacoes: situacoes[x.id] })) }, "predio"); },
-  sala: (caixa, m, situacoes, quadro) => montar(caixa, { nome: m.nome, cor: m.cor, decoracao: m.decoracao, aberta: m.aberta, mesas: D.mesas(m), situacoes, quadro, estilo: D.estilo(m) }, "sala/" + m.id),
+  casa: (caixa, m, situacoes) => montar(caixa, { nome: m.nome, cor: m.cor, decoracao: "predio", predio: true, casa: m.decoracao, aberta: m.aberta, alto: CASA[m.decoracao].alto, mesas: [], quadro: [], situacoes, estilo: D.estilo(m) }, "casa/" + m.id),
+  sala: (caixa, m, situacoes, quadro) => { const c = CASA[m.decoracao], area = ([x, y, z], w, h) => [x, x + w * z, y + .05, y + h * z].map(v => v * c.k); return montar(caixa, { nome: m.nome, cor: m.cor, decoracao: m.decoracao, aberta: m.aberta, mesas: c ? estacoes(m) : D.mesas(m), situacoes, quadro, estilo: D.estilo(m), ...(c && { sobra: Math.max(0, c.alt * c.k - ALT), fixos: [area(c.quadro, 4.2, 2.2), area(c.arquivo, 3.05, 3.05)] }) }, "sala/" + m.id); },
   recepcao: (caixa, e) => { const m = { nome: e.predio.nome, cor: e.predio.cor, decoracao: "consultoria" }; return montar(caixa, { ...m, decoracao: "recepcao", mesas: [], lista: e.empresas.slice().reverse(), estilo: D.estilo(m) }, "recepcao"); },
 };
 }

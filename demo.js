@@ -1,9 +1,9 @@
-globalThis.predioDemo = () => {
+globalThis.predioDemo = (soPredio = false) => { // soPredio: só o prédio comercial, sem os negócios com construção própria
   const { hoje, areasDe, limpar } = Regras;
   let n = 0;
   const e = {
     versao: 1,
-    predio: { nome: "Edifício Horizonte", frase: "Quatro empresas, um só endereço", cor: "#ffcf7d", secretaria: "Lia" },
+    predio: { nome: "Edifício Horizonte", frase: soPredio ? "Quatro empresas, um só endereço" : "Sete negócios, um só lugar", cor: "#ffcf7d", secretaria: "Lia" },
     equipe: [{ id: "p1", nome: "Marina", papel: "Direção e decisões" }, { id: "p2", nome: "Téo", papel: "Operação e entregas" }, { id: "p3", nome: "Assistente de IA", papel: "Textos, pesquisas e resumos" }],
     empresas: [], tarefas: [], registros: [],
   };
@@ -51,5 +51,29 @@ globalThis.predioDemo = () => {
   reg("carga", 0, "Lote da Loja Girassol", 1, 2, 1);
   reg("carga", 1, "Comprar fita adesiva", -2, 2, 0, "Restam quatro rolos.");
   reg("carga", 3, "Alugar um segundo carro?", 11, 1, 0);
+
+  emp("galpao", "Galpão Boa Carga", "#8fb4ff", "galpao", "Recebe, guarda e despacha mercadorias de outras empresas.");
+  emp("clinica", "Clínica Sorriso Claro", "#7ee0d6", "consultorio", "Odontologia e estética no mesmo endereço.");
+  emp("padaria", "Padaria Pão da Praça", "#ffb86b", "lanchonete", "Pão quente, café e encomendas de bolo.");
+
+  tarefa("galpao", 0, "Receber a carga das 10h", 0, 2, "fazendo", "Doca 1.");
+  tarefa("galpao", 1, "Conferir as notas de ontem", 1, 2, "fazendo");
+  tarefa("galpao", 4, "Revisar a empilhadeira", -1, 2, "fazer", "", "trimestre");
+  tarefa("galpao", 5, "Renovar o seguro do galpão", 12, 1, "fazer", "", "ano");
+  reg("galpao", 2, "Pedido da Loja Girassol", 2, 2, 1);
+  reg("galpao", 3, "Rota do litoral", 3, 2, 0, "Duas entregas no mesmo dia.");
+
+  tarefa("clinica", 0, "Abrir a agenda do próximo mês", 4, 3, "fazendo", "", "mes");
+  tarefa("clinica", 2, "Trocar o filtro do compressor", 6, 2);
+  tarefa("clinica", 5, "Pagar o aluguel da sala", 8, 1, "fazer", "", "mes");
+  reg("clinica", 4, "Comprar luvas e máscaras", 2, 2, 1);
+  reg("clinica", 3, "Escolher a nova maca", 15, 1, 0);
+
+  tarefa("padaria", 0, "Bolo de aniversário para 30 pessoas", 1, 2, "fazendo", "Retirada às 16h.");
+  tarefa("padaria", 1, "Preparar a massa de amanhã", 0, 2, "fazendo");
+  tarefa("padaria", 4, "Conferir a validade do estoque", 3, 2, "fazer", "", "semana");
+  reg("padaria", 3, "Farinha para a semana", 2, 2, 1);
+  reg("padaria", 5, "Fechamento do mês", 5, 1, 0);
+  if (soPredio) e.empresas = Regras.andares(e);
   return limpar(e);
 };

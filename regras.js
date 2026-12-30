@@ -12,7 +12,9 @@ const novoId = () => [...crypto.getRandomValues(new Uint8Array(12))].map(b => b.
 
 const SITUACOES = ["fazer", "fazendo", "feita"];
 const REPETE = { semana: "Toda semana", quinzena: "A cada duas semanas", mes: "Todo mês", trimestre: "A cada três meses", ano: "Todo ano" };
-const DECORACOES = { consultoria: "Serviços e consultoria", tecnologia: "Tecnologia", comercial: "Comercial e vendas", estoque: "Estoque e logística" };
+const DECORACOES = { consultoria: "Serviços e consultoria", tecnologia: "Tecnologia", comercial: "Comercial e vendas", estoque: "Estoque e logística", loja: "Loja", galpao: "Galpão", consultorio: "Clínica de odontologia e estética", lanchonete: "Lanchonete e padaria" };
+const PROPRIAS = { galpao: "Galpão", consultorio: "Clínica", lanchonete: "Lanchonete e padaria" };
+const propria = m => Object.hasOwn(PROPRIAS, m.decoracao), andares = e => e.empresas.filter(m => !propria(m));
 const LIMITE = { empresas: 8, areas: 12, equipe: 30, tarefas: 5000, registros: 5000 };
 const PASSOS = ["Pendente", "Em andamento", "Pronto"];
 const area = (nome, dica, estados = PASSOS) => ({ nome, dica, estados });
@@ -23,6 +25,10 @@ const MODELOS = {
   tecnologia: [area("Produto", "O que está sendo construído."), area("Correções", "Problemas encontrados.", ["A corrigir", "Em teste", "Corrigido"]), area("Suporte", "Pedidos de ajuda dos clientes."), area("Lançamento", "O caminho até colocar no ar."), DECIDIR, DOCS],
   comercial: [area("Oportunidades", "Quem pode comprar.", ["Contato", "Proposta", "Fechada"]), area("Campanhas", "Divulgação e datas.", ["Ideia", "Em preparação", "No ar"]), area("Atendimento", "Textos prontos e rotina de venda.", null), area("Metas", "O que precisa ser alcançado."), DECIDIR, DOCS],
   estoque: [area("Pedidos", "O que precisa ser separado.", ["A separar", "Separado", "Entregue"]), area("Compras", "O que está acabando.", ["A pedir", "Pedido", "Chegou"]), area("Entregas", "Rotas e combinados."), DECIDIR, DOCS],
+  loja: [area("Vendas", "Pedidos e clientes que pedem atenção.", ["Novo", "Em atendimento", "Concluído"]), area("Reposição", "O que está acabando na prateleira.", ["A pedir", "Pedido", "Chegou"]), area("Fornecedores", "Combinados, prazos e trocas."), area("Caixa", "Contas, fechamento e pagamentos."), DECIDIR, DOCS],
+  galpao: [area("Recebimento", "Cargas que vão chegar.", ["Previsto", "Descarregando", "Guardado"]), area("Conferência", "O que precisa ser contado e conferido.", ["A conferir", "Conferindo", "Conferido"]), area("Separação", "O que precisa ser separado.", ["A separar", "Separando", "Pronto"]), area("Expedição", "Saídas, rotas e transportadoras.", ["A sair", "Em rota", "Entregue"]), area("Manutenção", "Máquinas, empilhadeira e segurança."), area("Escritório", "Contas, contratos e decisões, no mezanino."), DOCS],
+  consultorio: [area("Agenda", "Organização dos dias e horários. Não escreva nome nem dado de paciente."), area("Retornos", "Contatos a fazer. Não escreva nome nem dado de paciente.", ["A fazer", "Aguardando", "Feito"]), area("Odontologia", "Equipamentos e rotina da sala. Não escreva nome nem dado de paciente."), area("Estética", "Equipamentos e rotina da sala. Não escreva nome nem dado de paciente."), area("Materiais", "O que está acabando.", ["A pedir", "Pedido", "Chegou"]), area("Contas", "Aluguel, impostos e pagamentos."), DOCS],
+  lanchonete: [area("Encomendas", "Bolos, festas e pedidos com hora marcada.", ["Recebida", "Em preparo", "Entregue"]), area("Produção", "O que assar e preparar.", ["A fazer", "No forno", "Pronto"]), area("Salão", "Mesas, atendimento e equipe."), area("Ingredientes", "O que está acabando.", ["A pedir", "Pedido", "Chegou"]), area("Higiene", "Limpeza, validade e vigilância sanitária."), area("Caixa", "Contas, fechamento e pagamentos."), DOCS],
 };
 const areasDe = tipo => MODELOS[tipo].map(a => ({ id: novoId(), ...a, estados: a.estados && [...a.estados] }));
 
@@ -177,5 +183,5 @@ function textoParaIA(e, empId, arId, pedido) {
     ...(ts.length ? ["", "TAREFAS ABERTAS", ...ts.map(t => "- " + t.titulo + (trabalhando(e, t) ? " [em trabalho]" : "") + extra(t))] : []),
     "", "COMO RESPONDER", "Português simples. Não publique, cobre, contrate nem envie nada sem minha autorização. No final, resuma o que foi feito, o que foi decidido e o que falta."].join("\n");
 }
-globalThis.Regras = { hoje, dataOk, plural, novoId, SITUACOES, REPETE, DECORACOES, LIMITE, PASSOS, areasDe, proxima, concluir, linkOk, limpar, empresa, areaDe, pessoa, abertas, trabalhando, tarefaAtrasada, pendente, registroAtrasado, registrosDe, situacaoArea, quando, diasAte, recado, resumoDoDia, fraseDoDia, textoDoDia, mesMais, agendaDoMes, buscar, trecho, textoParaIA };
+globalThis.Regras = { hoje, dataOk, plural, novoId, SITUACOES, REPETE, DECORACOES, PROPRIAS, propria, andares, LIMITE, PASSOS, areasDe, proxima, concluir, linkOk, limpar, empresa, areaDe, pessoa, abertas, trabalhando, tarefaAtrasada, pendente, registroAtrasado, registrosDe, situacaoArea, quando, diasAte, recado, resumoDoDia, fraseDoDia, textoDoDia, mesMais, agendaDoMes, buscar, trecho, textoParaIA };
 }

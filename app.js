@@ -1,7 +1,7 @@
 {
 const R = Regras, D = Desenho, tela = document.getElementById("tela"), topo = document.getElementById("topo");
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + ";");
-let e = null, vez = 0, so = "", diaSel = "", busca = "", anim = 0, ultimo = 0, dia = R.hoje();
+let e = null, vez = 0, so = "", obra = "", diaSel = "", busca = "", anim = 0, ultimo = 0, dia = R.hoje();
 const abertos = new Set(), MESES = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
 const edita = () => !!globalThis.Editor;
 const rota = () => { const [t, id, a] = location.hash.slice(1).split("/"); return { t: t || "fachada", id: id || "", a: a || "geral" }; };
@@ -56,13 +56,16 @@ function resumo(r) {
 }
 const vazio = t => `<p class="vazio">${t}</p>`;
 
+function obras() { const l = e.empresas.filter(R.propria).map(m => [m.id, m.nome]); if (R.andares(e).length || !l.length) l.unshift(["", "Prédio comercial"]); if (!l.some(([k]) => k === obra)) obra = l[0][0]; return l; }
+function fachadaDe(m) { const c = contagem(m.id), id = esc(m.id); return `<div class="torre casa" style="aspect-ratio:240/170"><canvas id="cena" aria-hidden="true"></canvas><button type="button" class="andar" style="top:14%;height:76%;--c:${m.cor}" data-ir="sala/${id}" data-k="f${id}" aria-label="Entrar em ${esc(m.nome)}, ${m.aberta ? "aberto" : "fechado"}, ${c.texto}"><span><b>Entrar</b> <small>${m.aberta ? "" : "fechado · "}${c.n || "em dia"}</small>${c.l ? `<em>${R.plural(c.l, "atrasada", "atrasadas")}</em>` : ""}</span></button></div>`; }
+
 const TELAS = {
   fachada() {
-    const n = e.empresas.length, f = D.faixas(n), pos = x => `top:${x.topo}%;height:${x.altura}%`, todas = R.abertas(e), dia = R.resumoDoDia(e), ja = new Set(dia.lista.map(c => c.item.id)), work = todas.filter(t => R.trabalhando(e, t) && !ja.has(t.id)), l = todas.filter(R.tarefaAtrasada).length;
-    return `<section class="duas fachada"><div><div class="torre" style="aspect-ratio:${D.larguraFachada}/${D.alturaFachada(n)}"><canvas id="cena" aria-hidden="true"></canvas><div class="placa" style="${pos(f.placa)}">${esc(e.predio.nome)}</div>` +
-      e.empresas.map((m, i) => { const c = contagem(m.id); return `<button type="button" class="andar" style="${pos(f.andares[i])};--c:${m.cor}" data-ir="sala/${esc(m.id)}" data-k="f${esc(m.id)}" aria-label="Entrar em ${esc(m.nome)}, ${m.aberta ? "aberto" : "fechado"}, ${c.texto}"><span><b>${esc(m.nome)}</b> <small>${m.aberta ? "" : "fechado · "}${c.n || "em dia"}</small>${c.l ? `<em>${R.plural(c.l, "atrasada", "atrasadas")}</em>` : ""}</span></button>`; }).reverse().join("") +
-      `<button type="button" class="andar" style="${pos(f.recepcao)};--c:${e.predio.cor}" data-ir="recepcao" data-k="frec"><span>Recepção</span></button></div></div><div>` + (n ? resumo(dia) : secretaria()) +
-      `<h2 class="menor" tabindex="-1">${dia.lista.some(c => c.trabalho) ? "Também em trabalho" : "Em trabalho"}</h2><p class="sub">${n ? e.empresas.filter(m => m.aberta).length + " de " + R.plural(n, "escritório aberto", "escritórios abertos") + "." : "Nenhuma empresa ainda."}</p>` +
+    const n = e.empresas.length, locais = obras(), torre = R.andares(e), casa = obra && R.empresa(e, obra), f = D.faixas(torre.length), pos = x => `top:${x.topo}%;height:${x.altura}%`, todas = R.abertas(e), dia = R.resumoDoDia(e), ja = new Set(dia.lista.map(c => c.item.id)), work = todas.filter(t => R.trabalhando(e, t) && !ja.has(t.id)), l = todas.filter(R.tarefaAtrasada).length;
+    return `<section class="duas fachada"><div>${locais.length > 1 ? `<div class="fichas" role="group" aria-label="Escolher o negócio">${locais.map(([k, t]) => `<button type="button" data-obra="${esc(k)}" data-k="w${esc(k)}" aria-pressed="${k === obra}">${esc(t)}</button>`).join("")}</div>` : ""}${casa ? fachadaDe(casa) : `<div class="torre" style="aspect-ratio:${D.larguraFachada}/${D.alturaFachada(torre.length)}"><canvas id="cena" aria-hidden="true"></canvas><div class="placa" style="${pos(f.placa)}">${esc(e.predio.nome)}</div>` + 
+      torre.map((m, i) => { const c = contagem(m.id); return `<button type="button" class="andar" style="${pos(f.andares[i])};--c:${m.cor}" data-ir="sala/${esc(m.id)}" data-k="f${esc(m.id)}" aria-label="Entrar em ${esc(m.nome)}, ${m.aberta ? "aberto" : "fechado"}, ${c.texto}"><span><b>${esc(m.nome)}</b> <small>${m.aberta ? "" : "fechado · "}${c.n || "em dia"}</small>${c.l ? `<em>${R.plural(c.l, "atrasada", "atrasadas")}</em>` : ""}</span></button>`; }).reverse().join("") +
+      `<button type="button" class="andar" style="${pos(f.recepcao)};--c:${e.predio.cor}" data-ir="recepcao" data-k="frec"><span>Recepção</span></button></div>`}</div><div>` + (n ? resumo(dia) : secretaria()) +
+      `<h2 class="menor" tabindex="-1">${dia.lista.some(c => c.trabalho) ? "Também em trabalho" : "Em trabalho"}</h2><p class="sub">${n ? e.empresas.filter(m => m.aberta).length + " de " + R.plural(n, "empresa aberta", "empresas abertas") + "." : "Nenhuma empresa ainda."}</p>` +
       (work.length ? `<ul class="tarefas">${work.map(t => linhaTarefa(t, true)).join("")}</ul>` : vazio(dia.lista.some(c => c.trabalho) ? "Nada além do que está acima." : "Nada em trabalho agora.")) +
       `<div class="linha acoes">${n ? botao(`Ir para a recepção (${R.plural(todas.length, "pendência", "pendências")}${l ? ", " + R.plural(l, "atrasada", "atrasadas") : ""})`, 'data-ir="recepcao"', "cheio") : edita() ? botao("Criar a primeira empresa", 'data-ed="empresa"', "cheio") : ""}</div></div></section>`;
   },
@@ -78,14 +81,14 @@ const TELAS = {
   },
   sala({ id, a }) {
     const m = R.empresa(e, id); if (!m) return TELAS.perdida();
-    const ar = R.areaDe(e, id, a), arq = a === "arquivo", geral = !ar && !arq, st = situacoes(m), i = e.empresas.indexOf(m), sid = esc(id);
+    const ar = R.areaDe(e, id, a), arq = a === "arquivo", geral = !ar && !arq, st = situacoes(m), dele = R.propria(m), i = R.andares(e).indexOf(m), sid = esc(id); obra = dele ? id : "";
     const mesa = (x, k) => { const d = D.mesas(m)[k]; if (!d) return ""; const p = D.pct(d.x + 1.1, d.y + .28, 79), s = st[k]; return `<button type="button" class="mesa ${m.aberta && s.atraso ? "m2" : m.aberta && s.aberto ? "m1" : ""}" style="left:${p.x}%;top:${p.y}%" data-ir="sala/${sid}/${esc(x.id)}" data-k="m${esc(x.id)}" ${ar === x ? 'aria-current="true"' : ""} aria-label="${esc(x.nome)}, ${s.aberto} em aberto${s.atraso ? ", " + R.plural(s.atraso, "atraso", "atrasos") : ""}"><span>${esc(x.nome)}</span></button>`; };
     const fixo = (n, x, y, z, w, h, d) => { const p = D.pct(x, y, z); return `<button type="button" class="mesa larga" style="left:${p.x}%;top:${p.y}%;width:${w}%;height:${h}%" data-ir="sala/${sid}/${d}" aria-label="${n}"></button>`; };
     const chips = [{ id: "geral", nome: "Visão geral" }, ...m.areas, { id: "arquivo", nome: "Arquivo" }].map(x => { const k = m.areas.indexOf(x), l = k < 0 ? 0 : st[k].atraso; return `<button type="button" data-ir="sala/${sid}/${esc(x.id)}" data-k="a${esc(x.id)}" aria-pressed="${x === ar || (geral && x.id === "geral") || (arq && x.id === "arquivo")}">${esc(x.nome)}${l ? ` <em aria-label="${R.plural(l, "atraso", "atrasos")}">${l}</em>` : ""}</button>`; }).join("");
     const acoes = [edita() ? botao("Nova tarefa", 'data-ed="tarefa"', "cheio") : "", edita() && ar ? botao("Novo registro", 'data-ed="registro"') : "", edita() ? botao("Levar para uma IA", 'data-ed="ia"') : ""].join("");
-    return `<section class="duas sala"><div class="mapa"><div class="cabeca"><div><small>Andar ${String(i + 1).padStart(2, "0")}</small><h2 tabindex="-1">${esc(m.nome)}</h2></div><span class="estado ${m.aberta ? "on" : ""}">${m.aberta ? "Aberto" : "Fechado"} · ${contagem(id).texto}</span></div>` +
+    return `<section class="duas sala"><div class="mapa"><div class="cabeca"><div><small>${dele ? R.PROPRIAS[m.decoracao] : "Andar " + String(i + 1).padStart(2, "0")}</small><h2 tabindex="-1">${esc(m.nome)}</h2></div><span class="estado ${m.aberta ? "on" : ""}">${m.aberta ? "Aberto" : "Fechado"} · ${contagem(id).texto}</span></div>` +
       `<div class="cena"><canvas id="cena" width="1000" height="625" aria-hidden="true"></canvas>${fixo("Visão geral", 7.1, .075, 76, 17.3, 13, "geral")}${fixo("Arquivo de entregas", 11.65, .08, 72, 11, 13, "arquivo")}${m.areas.map(mesa).join("")}</div>` +
-      `<div class="linha rodape"><span><b class="dica">Arraste a sala para girar em 360º.</b> Cada mesa é uma área. Tela acesa tem algo em aberto, laranja tem atraso, pessoa sentada tem tarefa em trabalho.</span>${edita() ? botao(m.aberta ? "Fechar escritório" : "Abrir escritório", `data-ed="abrir" data-id="${sid}" data-k="ab"`) : ""}</div></div>` +
+      `<div class="linha rodape"><span><b class="dica">Arraste a sala para girar em 360º.</b> ${dele ? "Cada painel é uma área. Painel aceso tem algo em aberto, laranja tem atraso, pessoa ao lado tem tarefa em trabalho." : "Cada mesa é uma área. Tela acesa tem algo em aberto, laranja tem atraso, pessoa sentada tem tarefa em trabalho."}</span>${edita() ? botao((m.aberta ? "Fechar " : "Abrir ") + (dele ? "negócio" : "escritório"), `data-ed="abrir" data-id="${sid}" data-k="ab"`) : ""}</div></div>` +
       `<div id="conteudo"><nav class="fichas" aria-label="Áreas do escritório">${chips}</nav><h2 class="titulo">${ar ? esc(ar.nome) : arq ? "Arquivo" : "Visão geral"}</h2><p class="sub">${ar ? esc(ar.dica) : arq ? "Tarefas concluídas, da mais recente para a mais antiga." : esc(m.resumo) || "O que está acontecendo nesta empresa."}</p>${acoes ? `<div class="linha acoes">${acoes}</div>` : ""}` +
       (ar ? daArea(m, ar) : arq ? arquivo(m) : geralDe(m)) + "</div></section>";
   },
@@ -134,7 +137,8 @@ function cena(tempo = 0) {
   const c = document.getElementById("cena"), r = rota(); if (!c) return;
   if (r.t === "recepcao") return globalThis.Sala3D?.recepcao(c.parentElement, e) || D.recepcao(c, e, tempo);
   if (r.t === "sala") { const m = R.empresa(e, r.id), s = situacoes(m), q = R.abertas(e, m.id).map(t => ({ titulo: t.titulo, atraso: R.tarefaAtrasada(t), trabalho: R.trabalhando(e, t) })); return globalThis.Sala3D?.sala(c.parentElement, m, s, q) || D.sala(c, m, s, q, tempo); }
-  const s = Object.fromEntries(e.empresas.map(m => [m.id, situacoes(m)])); globalThis.Sala3D?.predio(c.parentElement, e, s) || D.fachada(c, e, s);
+  const casa = r.t === "fachada" && obra && R.empresa(e, obra); if (casa) { const s = situacoes(casa); return globalThis.Sala3D?.casa(c.parentElement, casa, s) || D.casa(c, casa, s); }
+  const p = { ...e, empresas: R.andares(e) }, s = Object.fromEntries(p.empresas.map(m => [m.id, situacoes(m)])); globalThis.Sala3D?.predio(c.parentElement, p, s) || D.fachada(c, p, s);
 }
 const movimenta = () => { const r = rota(), m = r.t === "sala" && R.empresa(e, r.id); return !!m && !!document.getElementById("cena") && m.aberta && !D.calmo() && (m.decoracao === "tecnologia" || R.abertas(e, m.id).some(t => R.trabalhando(e, t))); };
 function quadro(t) { if (!e || !movimenta()) { anim = 0; return; } if (t - ultimo > 80) { cena(t); ultimo = t; } anim = requestAnimationFrame(quadro); }
@@ -145,7 +149,7 @@ function mostrar() {
   document.title = e.predio.nome; document.getElementById("nome").textContent = e.predio.nome; document.getElementById("frase").textContent = e.predio.frase;
   document.documentElement.style.setProperty("--predio", e.predio.cor);
   for (const b of topo.querySelectorAll("[data-ir]")) b.setAttribute("aria-current", String(b.dataset.ir === (r.t === "fachada" ? "" : r.t)));
-  topo.querySelector("[data-ir=ajustes]").hidden = !edita();
+  topo.querySelector("[data-ir=ajustes]").hidden = !edita(); topo.querySelector('[data-ir=""]').textContent = obras()[0][0] ? "Fachada" : "Prédio";
   tela.innerHTML = (Object.hasOwn(TELAS, r.t) ? TELAS[r.t] : TELAS.perdida)(r);
   if (k) tela.querySelector(`[data-k="${CSS.escape(k)}"]`)?.focus({ preventScroll: true });
   if (R.empresa(e, r.id) || r.t !== "sala") cena(performance.now());
@@ -179,6 +183,7 @@ document.addEventListener("click", async ev => {
   if (d.ir !== undefined) return ir(...d.ir.split("/"));
   if (d.a === "dia") { const t = R.textoDoDia(e); return aviso(await copiar(t) ? "Resumo copiado. É só colar onde quiser." : "Não consegui copiar neste navegador."); }
   if (d.a === "mais") { vez++; return mostrar(); }
+  if (d.obra !== undefined) { obra = d.obra; return mostrar(); }
   if (d.so !== undefined) { so = d.so; return mostrar(); }
   if (d.dia) { diaSel = d.dia; ir("calendario", d.dia.slice(0, 7)); if (innerWidth <= 820) document.getElementById("dodia")?.scrollIntoView({ block: "nearest" }); return; }
   if (d.regIr) { const r = e.registros.find(x => x.id === d.regIr); if (r) { abertos.add(r.id); ir("sala", r.empresa, r.area); } return; }
