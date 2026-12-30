@@ -6,7 +6,7 @@ As empresas, as pessoas e as tarefas mostradas são inventadas.
 
 ## Ver a demonstração
 
-Baixe os arquivos e abra `index.html` no navegador. Não precisa instalar nada. A demonstração é só para visitar: não cria nem guarda dados.
+Visite **https://cardimqnaip.github.io/predio-online-vitrine/**. Não precisa instalar nada. A demonstração é só para visitar: não cria nem guarda dados.
 
 ## Uso
 
