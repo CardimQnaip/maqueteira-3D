@@ -1,0 +1,108 @@
+{
+const pad = n => String(n).padStart(2, "0");
+const iso = d => d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
+const hoje = (mais = 0) => { const d = new Date(); d.setDate(d.getDate() + mais); return iso(d); };
+const dataOk = s => {
+  if (!/^\d{4}-\d\d-\d\d$/.test(s || "")) return "";
+  const [a, m, d] = s.split("-").map(Number), x = new Date(a, m - 1, d);
+  return x.getMonth() === m - 1 && x.getDate() === d ? s : "";
+};
+const plural = (n, um, varios) => n + " " + (n === 1 ? um : varios);
+const novoId = () => [...crypto.getRandomValues(new Uint8Array(12))].map(b => b.toString(16).padStart(2, "0")).join("");
+
+const SITUACOES = ["fazer", "fazendo", "feita"];
+const DECORACOES = { consultoria: "Serviços e consultoria", tecnologia: "Tecnologia", comercial: "Comercial e vendas", estoque: "Estoque e logística" };
+const LIMITE = { empresas: 8, areas: 12, equipe: 30, tarefas: 5000, registros: 5000 };
+const PASSOS = ["Pendente", "Em andamento", "Pronto"];
+const area = (nome, dica, estados = PASSOS) => ({ nome, dica, estados });
+const DECIDIR = area("Decisões", "O que já foi decidido e o que espera uma resposta.", ["Em aberto", "Em conversa", "Decidido"]);
+const DOCS = area("Documentos", "Textos, contatos e links importantes.", null);
+const MODELOS = {
+  consultoria: [area("Clientes", "Quem está sendo atendido e em que ponto está."), area("Projetos", "Os trabalhos em andamento."), area("Propostas", "O que foi oferecido e espera resposta.", ["A enviar", "Enviada", "Fechada"]), area("Financeiro", "Contas, cobranças e pagamentos."), DECIDIR, DOCS],
+  tecnologia: [area("Produto", "O que está sendo construído."), area("Correções", "Problemas encontrados.", ["A corrigir", "Em teste", "Corrigido"]), area("Suporte", "Pedidos de ajuda dos clientes."), area("Lançamento", "O caminho até colocar no ar."), DECIDIR, DOCS],
+  comercial: [area("Oportunidades", "Quem pode comprar.", ["Contato", "Proposta", "Fechada"]), area("Campanhas", "Divulgação e datas.", ["Ideia", "Em preparação", "No ar"]), area("Atendimento", "Textos prontos e rotina de venda.", null), area("Metas", "O que precisa ser alcançado."), DECIDIR, DOCS],
+  estoque: [area("Pedidos", "O que precisa ser separado.", ["A separar", "Separado", "Entregue"]), area("Compras", "O que está acabando.", ["A pedir", "Pedido", "Chegou"]), area("Entregas", "Rotas e combinados."), DECIDIR, DOCS],
+};
+const areasDe = tipo => MODELOS[tipo].map(a => ({ id: novoId(), ...a, estados: a.estados && [...a.estados] }));
+
+const txt = (v, n) => typeof v === "string" ? v.slice(0, n) : "";
+const idOk = v => typeof v === "string" && /^[\w-]{1,64}$/.test(v) ? v : "";
+const corOk = (v, p) => /^#[0-9a-f]{6}$/i.test(v || "") ? v.toLowerCase() : p;
+const lista = (v, n) => Array.isArray(v) ? v.filter(x => x && typeof x === "object").slice(0, n) : [];
+const numero = v => Number.isFinite(v) ? v : 0;
+const linkOk = h => { try { const u = new URL(h); return u.protocol === "https:" && !u.username ? u.href : ""; } catch { return ""; } };
+const links = v => lista(v, 10).map(l => ({ nome: txt(l.nome, 80).trim() || "Abrir link", href: linkOk(l.href) })).filter(l => l.href);
+const unicos = l => { const s = new Set(); return l.filter(x => x.id && !s.has(x.id) && s.add(x.id)); };
+
+function limpar(bruto) {
+  if (!bruto || typeof bruto !== "object" || bruto.versao !== 1 || !Array.isArray(bruto.empresas)) return null;
+  const p = bruto.predio || {};
+  const e = {
+    versao: 1,
+    predio: { nome: txt(p.nome, 40).trim() || "Meu prédio", frase: txt(p.frase, 80), cor: corOk(p.cor, "#ffcf7d"), secretaria: txt(p.secretaria, 30).trim() || "Lia" },
+    equipe: unicos(lista(bruto.equipe, LIMITE.equipe).map(x => ({ id: idOk(x.id), nome: txt(x.nome, 40).trim() || "Sem nome", papel: txt(x.papel, 120) }))),
+    empresas: unicos(lista(bruto.empresas, LIMITE.empresas).map(x => ({
+      id: idOk(x.id), nome: txt(x.nome, 40).trim() || "Sem nome", cor: corOk(x.cor, "#52dfc1"),
+      decoracao: Object.hasOwn(DECORACOES, x.decoracao) ? x.decoracao : "consultoria", aberta: x.aberta !== false,
+      resumo: txt(x.resumo, 1000), limites: txt(x.limites, 1000),
+      areas: unicos(lista(x.areas, LIMITE.areas).map(a => ({
+        id: idOk(a.id), nome: txt(a.nome, 30).trim() || "Área", dica: txt(a.dica, 200),
+        estados: Array.isArray(a.estados) && a.estados.length === 3 ? a.estados.map((s, i) => txt(s, 24).trim() || PASSOS[i]) : null,
+      }))),
+    }))),
+  };
+  const emp = new Map(e.empresas.map(x => [x.id, new Set(x.areas.map(a => a.id))])), gente = new Set(e.equipe.map(x => x.id));
+  const comum = x => ({
+    id: idOk(x.id), empresa: x.empresa, area: emp.get(x.empresa).has(x.area) ? x.area : "", titulo: txt(x.titulo, 200).trim() || "Sem título",
+    texto: txt(x.texto, 8000), data: dataOk(x.data), quem: gente.has(x.quem) ? x.quem : "", links: links(x.links), criada: numero(x.criada),
+  });
+  e.tarefas = unicos(lista(bruto.tarefas, LIMITE.tarefas).filter(x => emp.has(x.empresa)).map(x => ({ ...comum(x), situacao: SITUACOES.includes(x.situacao) ? x.situacao : "fazer", feitaEm: numero(x.feitaEm) })));
+  e.registros = unicos(lista(bruto.registros, LIMITE.registros).filter(x => emp.has(x.empresa) && emp.get(x.empresa).has(x.area)).map(x => ({ ...comum(x), passo: [0, 1, 2].includes(x.passo) ? x.passo : 0, meta: x.meta === true })));
+  return e;
+}
+
+const empresa = (e, id) => e.empresas.find(x => x.id === id);
+const areaDe = (e, emp, id) => empresa(e, emp)?.areas.find(a => a.id === id);
+const pessoa = (e, id) => e.equipe.find(x => x.id === id)?.nome || "";
+const porData = (a, b) => (a.data || "9999").localeCompare(b.data || "9999") || a.criada - b.criada;
+const abertas = (e, emp) => e.tarefas.filter(t => t.situacao !== "feita" && (!emp || t.empresa === emp)).sort(porData);
+const trabalhando = (e, t) => t.situacao === "fazendo" && !!empresa(e, t.empresa)?.aberta;
+const tarefaAtrasada = t => t.situacao !== "feita" && !!t.data && t.data < hoje();
+const pendente = (e, r) => !!areaDe(e, r.empresa, r.area)?.estados && r.passo !== 2;
+const registroAtrasado = (e, r) => pendente(e, r) && !!r.data && r.data < hoje();
+const registrosDe = (e, emp, ar) => e.registros.filter(r => r.empresa === emp && (!ar || r.area === ar)).sort(porData);
+function situacaoArea(e, emp, ar) {
+  const r = registrosDe(e, emp, ar), t = abertas(e, emp).filter(x => x.area === ar);
+  return { aberto: r.filter(x => pendente(e, x)).length + t.length, atraso: r.filter(x => registroAtrasado(e, x)).length + t.filter(tarefaAtrasada).length, trabalho: t.filter(x => trabalhando(e, x)).length };
+}
+function quando(d) {
+  if (!d) return "";
+  if (d === hoje()) return "Hoje"; if (d === hoje(1)) return "Amanhã"; if (d === hoje(-1)) return "Ontem";
+  const [a, m, g] = d.split("-"); return g + "/" + m + (a === hoje().slice(0, 4) ? "" : "/" + a);
+}
+const diasAte = d => { const [a, m, g] = d.split("-"), n = new Date(); return Math.round((Date.UTC(a, m - 1, g) - Date.UTC(n.getFullYear(), n.getMonth(), n.getDate())) / 864e5); };
+
+function recado(e, vez = 0) {
+  const todas = abertas(e), resto = todas.filter(t => !trabalhando(e, t)), n = todas.length - resto.length;
+  const atras = resto.filter(tarefaAtrasada), logo = resto.filter(t => t.data && t.data >= hoje() && t.data <= hoje(3));
+  const cita = t => "“" + t.titulo + "” (" + empresa(e, t.empresa).nome + ")";
+  if (!e.empresas.length) return { fala: "O prédio ainda está vazio. Crie a primeira empresa em Ajustes.", tarefa: null };
+  if (!todas.length) return { fala: "Está tudo em dia. Nenhuma tarefa esperando.", tarefa: null };
+  if (atras.length) { const t = atras[vez % atras.length]; return { fala: (atras.length > 1 ? "São " + atras.length + " tarefas atrasadas. Veja esta: " : "Há uma tarefa atrasada: ") + cita(t) + ". O prazo era " + quando(t.data).toLowerCase() + ".", tarefa: t }; }
+  if (logo.length) { const t = logo[vez % logo.length]; return { fala: "Prazo chegando, " + quando(t.data).toLowerCase() + ": " + cita(t) + ".", tarefa: t }; }
+  if (!n) { const t = resto[vez % resto.length]; return { fala: "Nada em trabalho ainda. Que tal começar por " + cita(t) + "?", tarefa: t }; }
+  return { fala: plural(n, "tarefa em trabalho", "tarefas em trabalho") + " e " + resto.length + " esperando, sem prazo apertado.", tarefa: null };
+}
+
+function textoParaIA(e, empId, arId, pedido) {
+  const m = empresa(e, empId), a = areaDe(e, empId, arId), br = d => d.split("-").reverse().join("/"), corta = s => { s = s.replace(/\s+/g, " ").trim(); return s.length > 300 ? s.slice(0, 300) + "…" : s; };
+  const quem = x => pessoa(e, x.quem), extra = x => (x.data ? ", " + br(x.data) : "") + (quem(x) ? ", " + quem(x) : "") + (x.texto ? ": " + corta(x.texto) : "");
+  const rs = a ? registrosDe(e, empId, a.id) : registrosDe(e, empId).filter(r => pendente(e, r)), ts = abertas(e, empId).filter(t => !a || t.area === a.id);
+  return ["Ajude com a empresa " + m.nome + (a ? ", área " + a.nome : "") + ".", "", "PEDIDO", pedido.trim() || "(escreva aqui o que você quer)", "", "SITUAÇÃO EM " + br(hoje()),
+    ...(m.resumo ? [m.resumo] : []), ...(m.limites ? ["Limites: " + m.limites] : []),
+    ...(rs.length ? ["", a ? a.nome.toUpperCase() : "EM ABERTO", ...rs.map(r => { const x = areaDe(e, empId, r.area); return "- " + r.titulo + (x.estados ? " [" + x.estados[r.passo] + "]" : "") + extra(r); })] : []),
+    ...(ts.length ? ["", "TAREFAS ABERTAS", ...ts.map(t => "- " + t.titulo + (trabalhando(e, t) ? " [em trabalho]" : "") + extra(t))] : []),
+    "", "COMO RESPONDER", "Português simples. Não publique, cobre, contrate nem envie nada sem minha autorização. No final, resuma o que foi feito, o que foi decidido e o que falta."].join("\n");
+}
+globalThis.Regras = { hoje, dataOk, plural, novoId, SITUACOES, DECORACOES, LIMITE, PASSOS, areasDe, linkOk, limpar, empresa, areaDe, pessoa, abertas, trabalhando, tarefaAtrasada, pendente, registroAtrasado, registrosDe, situacaoArea, quando, diasAte, recado, textoParaIA };
+}

@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Edifício Horizonte</title>
+<meta name="description" content="Demonstração de um prédio de escritórios online: cada empresa é um andar, com áreas, tarefas e equipe.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file:; style-src 'self' file: 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<p class="faixa">Demonstração para visitar. As empresas e as pessoas são inventadas.</p>
+<header id="topo" hidden><div><h1 id="nome"></h1><div id="frase"></div></div><nav aria-label="Prédio"><button type="button" data-ir="">Prédio</button><button type="button" data-ir="recepcao">Recepção</button><button type="button" data-ir="equipe">Equipe</button><button type="button" data-ir="ajustes" hidden>Ajustes</button></nav></header>
+<main id="tela"></main>
+<div id="aviso" popover="manual" role="status"><span></span><button type="button">Desfazer</button></div>
+<script src="regras.js"></script>
+<script src="desenho.js"></script>
+<script src="demo.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

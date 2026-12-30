@@ -1,0 +1,151 @@
+{
+const R = Regras, D = Desenho, tela = document.getElementById("tela"), topo = document.getElementById("topo");
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + ";");
+let e = null, vez = 0, so = "", anim = 0, ultimo = 0, dia = R.hoje();
+const abertos = new Set();
+const edita = () => !!globalThis.Editor;
+const rota = () => { const [t, id, a] = location.hash.slice(1).split("/"); return { t: t || "fachada", id: id || "", a: a || "geral" }; };
+const ir = (...p) => { const h = "#" + p.filter(Boolean).join("/"); h === (location.hash || "#") ? mostrar() : location.hash = h; };
+const contagem = id => { const o = R.abertas(e, id), l = o.filter(R.tarefaAtrasada).length; return { n: o.length, l, texto: (o.length ? R.plural(o.length, "tarefa", "tarefas") : "em dia") + (l ? ", " + R.plural(l, "atrasada", "atrasadas") : "") }; };
+const situacoes = m => m.areas.map(a => R.situacaoArea(e, m.id, a.id));
+const linkHtml = l => `<a class="ext" href="${esc(l.href)}" target="_blank" rel="noopener noreferrer">${esc(l.nome)} ↗</a>`;
+const botao = (texto, dados, classe = "") => `<button type="button" class="bt ${classe}" ${dados}>${texto}</button>`;
+
+function linhaTarefa(t, comEmpresa) {
+  const atras = R.tarefaAtrasada(t), feita = t.situacao === "feita", on = R.trabalhando(e, t), id = esc(t.id), m = R.empresa(e, t.empresa), ed = edita();
+  const info = [comEmpresa ? m.nome + (m.aberta ? "" : " (fechado)") : R.areaDe(e, t.empresa, t.area)?.nome, t.data ? (atras ? "Atrasada: " : "") + R.quando(t.data) : "", R.pessoa(e, t.quem), !comEmpresa && t.texto ? (t.texto.length > 110 ? t.texto.slice(0, 110) + "…" : t.texto) : ""].filter(Boolean).map(esc).join(" · ");
+  const miolo = `${esc(t.titulo)}${info ? `<small class="${atras ? "atraso" : ""}">${info}</small>` : ""}`;
+  return `<li class="tarefa ${feita ? "feita" : ""}">` + (ed ? `<button type="button" class="marca" data-ed="concluir" data-id="${id}" data-k="c${id}" aria-label="${feita ? "Reabrir" : "Concluir"}: ${esc(t.titulo)}"><i></i></button><button type="button" class="txt" data-ed="tarefa" data-id="${id}" data-k="t${id}">${miolo}</button>` : `<div class="txt">${miolo}</div>`) +
+    (feita ? "" : ed ? `<button type="button" class="st ${on ? "on" : ""}" data-ed="trabalhar" data-id="${id}" data-k="s${id}" aria-pressed="${on}">${on ? "Em trabalho" : "Trabalhar"}</button>` : on ? '<span class="st on">Em trabalho</span>' : "") + "</li>";
+}
+const grupo = (nome, l, comEmpresa, classe = "") => l.length ? `<h3 class="${classe}">${nome} (${l.length})</h3><ul class="tarefas">${l.map(t => linhaTarefa(t, comEmpresa)).join("")}</ul>` : "";
+function registro(r) {
+  const a = R.areaDe(e, r.empresa, r.area), id = esc(r.id), atras = R.registroAtrasado(e, r);
+  const info = [r.data ? (atras ? "Atrasado: " : "") + R.quando(r.data) : "", R.pessoa(e, r.quem), r.meta ? "Meta principal" : ""].filter(Boolean).map(esc).join(" · ");
+  return `<details class="reg" data-reg="${id}" ${abertos.has(r.id) ? "open" : ""}><summary data-k="r${id}"><span>${esc(r.titulo)}${info ? `<small class="${atras ? "atraso" : ""}">${info}</small>` : ""}</span>${a.estados ? `<b class="pilula p${r.passo}">${esc(a.estados[r.passo])}</b>` : ""}</summary><div class="dentro">` +
+    (r.texto ? `<p>${esc(r.texto)}</p>` : edita() || r.links.length ? "" : "<p>Sem anotações.</p>") +
+    (edita() && a.estados ? `<div class="linha" role="group" aria-label="Situação">${a.estados.map((n, k) => `<button type="button" class="bt ${k === r.passo ? "cheio" : ""}" data-ed="passo" data-passo="${k}" data-id="${id}" data-k="z${k}${id}" aria-pressed="${k === r.passo}">${esc(n)}</button>`).join("")}</div>` : "") +
+    `<div class="linha">${r.links.map(linkHtml).join("")}${r.texto ? botao("Copiar texto", `data-copiar="${id}" data-k="y${id}"`) : ""}${edita() ? botao("Editar", `data-ed="registro" data-id="${id}" data-k="x${id}"`) : ""}</div></div></details>`;
+}
+function secretaria() {
+  const { fala, tarefa } = R.recado(e, vez);
+  return `<div class="secretaria"><img src="${D.RETRATO}" alt=""><div><b>${esc(e.predio.secretaria)}</b> <small>recepção</small><p role="status">${esc(fala)}</p><div class="linha">${tarefa && edita() ? botao("Trabalhar nisso", `data-ed="trabalhar" data-id="${esc(tarefa.id)}" data-k="rp"`, "escuro") : ""}${R.abertas(e).length > 1 ? botao("E o que mais?", 'data-a="mais" data-k="rn"', "claro") : ""}</div></div></div>`;
+}
+const vazio = t => `<p class="vazio">${t}</p>`;
+
+const TELAS = {
+  fachada() {
+    const n = e.empresas.length, f = D.faixas(n), pos = x => `top:${x.topo}%;height:${x.altura}%`, todas = R.abertas(e), work = todas.filter(t => R.trabalhando(e, t)), l = todas.filter(R.tarefaAtrasada).length;
+    return `<section class="duas fachada"><div class="torre" style="aspect-ratio:${D.larguraFachada}/${D.alturaFachada(n)}"><canvas id="cena" aria-hidden="true"></canvas><div class="placa" style="${pos(f.placa)}">${esc(e.predio.nome)}</div>` +
+      e.empresas.map((m, i) => { const c = contagem(m.id); return `<button type="button" class="andar" style="${pos(f.andares[i])};--c:${m.cor}" data-ir="sala/${esc(m.id)}" data-k="f${esc(m.id)}" aria-label="Entrar em ${esc(m.nome)}, ${m.aberta ? "aberto" : "fechado"}, ${c.texto}"><span><b>${esc(m.nome)}</b> <small>${m.aberta ? "" : "fechado · "}${c.n || "em dia"}</small>${c.l ? `<em>${R.plural(c.l, "atrasada", "atrasadas")}</em>` : ""}</span></button>`; }).reverse().join("") +
+      `<button type="button" class="andar" style="${pos(f.recepcao)};--c:${e.predio.cor}" data-ir="recepcao" data-k="frec"><span>Recepção</span></button></div><div>` + secretaria() +
+      `<h2 tabindex="-1">Em trabalho</h2><p class="sub">${n ? e.empresas.filter(m => m.aberta).length + " de " + R.plural(n, "escritório aberto", "escritórios abertos") + "." : "Nenhuma empresa ainda."}</p>` +
+      (work.length ? `<ul class="tarefas">${work.map(t => linhaTarefa(t, true)).join("")}</ul>` : vazio("Nada em trabalho agora.")) +
+      `<div class="linha acoes">${n ? botao(`Ir para a recepção (${R.plural(todas.length, "pendência", "pendências")}${l ? ", " + R.plural(l, "atrasada", "atrasadas") : ""})`, 'data-ir="recepcao"', "cheio") : edita() ? botao("Criar a primeira empresa", 'data-ed="empresa"', "cheio") : ""}</div></div></section>`;
+  },
+  recepcao() {
+    const todas = R.abertas(e); if (so && !R.empresa(e, so)) so = "";
+    const v = todas.filter(t => !so || t.empresa === so), work = v.filter(t => R.trabalhando(e, t)), r = v.filter(t => !R.trabalhando(e, t)), T = R.hoje(), abertas = e.empresas.filter(m => m.aberta).length;
+    return `<section class="duas"><div><h2 tabindex="-1">Recepção</h2><p class="sub">${edita() ? "Escolha quais escritórios ficam abertos e o que vai ser trabalhado." : "Todos os escritórios e as pendências em um lugar só."}</p><div class="cena"><canvas id="cena" width="1000" height="625" role="img" aria-label="Recepção com balcão, sofás, catracas e o painel dos escritórios"></canvas></div>` +
+      e.empresas.slice().reverse().map(m => { const id = esc(m.id); return `<div class="emp ${m.aberta ? "on" : ""}" style="--c:${m.cor}"><div><b><i></i>${esc(m.nome)}</b><small>${m.aberta ? "Aberto" : "Fechado"} · ${contagem(m.id).texto}</small></div>${edita() ? botao(m.aberta ? "Fechar" : "Abrir", `data-ed="abrir" data-id="${id}" data-k="p${id}"`) + `<button type="button" class="bt" data-ed="soeste" data-id="${id}" data-k="o${id}" ${m.aberta && abertas === 1 ? "disabled" : ""}>Só este</button>` : ""}${botao("Entrar", `data-ir="sala/${id}" data-k="e${id}"`)}</div>`; }).join("") +
+      `</div><div>${secretaria()}<h2>Pendências</h2><p class="sub">${todas.length ? R.plural(todas.length, "pendência", "pendências") + ", " + todas.filter(t => R.trabalhando(e, t)).length + " em trabalho." : "Nada pendente."}</p>` +
+      (edita() && e.empresas.length ? `<div class="linha acoes">${botao("Nova tarefa", 'data-ed="tarefa"', "cheio")}</div>` : "") +
+      `<div class="fichas">${[["", "Todas"], ...e.empresas.slice().reverse().map(m => [m.id, m.nome])].map(([id, n]) => `<button type="button" data-so="${esc(id)}" data-k="h${esc(id)}" aria-pressed="${so === id}">${esc(n)}</button>`).join("")}</div>` +
+      ([grupo("Em trabalho", work, true), grupo("Atrasadas", r.filter(R.tarefaAtrasada), true, "atraso"), grupo("Hoje", r.filter(t => t.data === T), true), grupo("Próximas", r.filter(t => t.data > T), true), grupo("Sem prazo", r.filter(t => !t.data), true)].join("") || vazio("Nada pendente aqui.")) + "</div></section>";
+  },
+  sala({ id, a }) {
+    const m = R.empresa(e, id); if (!m) return TELAS.perdida();
+    const ar = R.areaDe(e, id, a), arq = a === "arquivo", geral = !ar && !arq, st = situacoes(m), i = e.empresas.indexOf(m), sid = esc(id);
+    const mesa = (x, k) => { const d = D.mesas(m)[k]; if (!d) return ""; const p = D.pct(d.x + 1.1, d.y + .28, 79), s = st[k]; return `<button type="button" class="mesa ${m.aberta && s.atraso ? "m2" : m.aberta && s.aberto ? "m1" : ""}" style="left:${p.x}%;top:${p.y}%" data-ir="sala/${sid}/${esc(x.id)}" data-k="m${esc(x.id)}" ${ar === x ? 'aria-current="true"' : ""} aria-label="${esc(x.nome)}, ${s.aberto} em aberto${s.atraso ? ", " + R.plural(s.atraso, "atraso", "atrasos") : ""}"><span>${esc(x.nome)}</span></button>`; };
+    const fixo = (n, x, y, z, w, h, d) => { const p = D.pct(x, y, z); return `<button type="button" class="mesa larga" style="left:${p.x}%;top:${p.y}%;width:${w}%;height:${h}%" data-ir="sala/${sid}/${d}" aria-label="${n}"></button>`; };
+    const chips = [{ id: "geral", nome: "Visão geral" }, ...m.areas, { id: "arquivo", nome: "Arquivo" }].map(x => { const k = m.areas.indexOf(x), l = k < 0 ? 0 : st[k].atraso; return `<button type="button" data-ir="sala/${sid}/${esc(x.id)}" data-k="a${esc(x.id)}" aria-pressed="${x === ar || (geral && x.id === "geral") || (arq && x.id === "arquivo")}">${esc(x.nome)}${l ? ` <em aria-label="${R.plural(l, "atraso", "atrasos")}">${l}</em>` : ""}</button>`; }).join("");
+    const acoes = [edita() ? botao("Nova tarefa", 'data-ed="tarefa"', "cheio") : "", edita() && ar ? botao("Novo registro", 'data-ed="registro"') : "", edita() ? botao("Levar para uma IA", 'data-ed="ia"') : ""].join("");
+    return `<section class="duas sala"><div class="mapa"><div class="cabeca"><div><small>Andar ${String(i + 1).padStart(2, "0")}</small><h2 tabindex="-1">${esc(m.nome)}</h2></div><span class="estado ${m.aberta ? "on" : ""}">${m.aberta ? "Aberto" : "Fechado"} · ${contagem(id).texto}</span></div>` +
+      `<div class="cena"><canvas id="cena" width="1000" height="625" aria-hidden="true"></canvas>${fixo("Visão geral", 7.1, .075, 76, 17.3, 13, "geral")}${fixo("Arquivo de entregas", 11.65, .08, 72, 11, 13, "arquivo")}${m.areas.map(mesa).join("")}</div>` +
+      `<div class="linha rodape"><span>Cada mesa é uma área. Tela acesa tem algo em aberto, laranja tem atraso, pessoa sentada tem tarefa em trabalho.</span>${edita() ? botao(m.aberta ? "Fechar escritório" : "Abrir escritório", `data-ed="abrir" data-id="${sid}" data-k="ab"`) : ""}</div></div>` +
+      `<div id="conteudo"><nav class="fichas" aria-label="Áreas do escritório">${chips}</nav><h2 class="titulo">${ar ? esc(ar.nome) : arq ? "Arquivo" : "Visão geral"}</h2><p class="sub">${ar ? esc(ar.dica) : arq ? "Tarefas concluídas, da mais recente para a mais antiga." : esc(m.resumo) || "O que está acontecendo nesta empresa."}</p>${acoes ? `<div class="linha acoes">${acoes}</div>` : ""}` +
+      (ar ? daArea(m, ar) : arq ? arquivo(m) : geralDe(m)) + "</div></section>";
+  },
+  equipe() {
+    const l = R.abertas(e), sem = l.filter(t => !t.quem);
+    return `<section class="larga"><h2 tabindex="-1">Equipe</h2><p class="sub">As tarefas abertas de cada pessoa, em todas as empresas.</p><div class="pessoas">${e.equipe.map(p => { const v = l.filter(t => t.quem === p.id); return `<section><h2 class="menor">${esc(p.nome)}</h2><p class="sub">${esc(p.papel)}</p>${v.length ? `<ul class="tarefas">${v.map(t => linhaTarefa(t, true)).join("")}</ul>` : vazio("Nenhuma tarefa.")}</section>`; }).join("")}${sem.length ? `<section><h2 class="menor">Sem responsável</h2><ul class="tarefas">${sem.map(t => linhaTarefa(t, true)).join("")}</ul></section>` : ""}</div>${!e.equipe.length && !sem.length ? vazio("Ninguém cadastrado ainda.") : ""}</section>`;
+  },
+  ajustes: () => globalThis.Editor ? Editor.ajustes(e) : TELAS.perdida(),
+  perdida: () => `<section class="larga"><h2 tabindex="-1">Esta sala não existe mais</h2><div class="linha acoes">${botao("Voltar ao prédio", 'data-ir=""', "cheio")}</div></section>`,
+};
+function daArea(m, a) {
+  const l = R.registrosDe(e, m.id, a.id), t = R.abertas(e, m.id).filter(x => x.area === a.id);
+  const regs = a.estados ? a.estados.map((n, k) => { const v = l.filter(r => r.passo === k); return v.length ? `<h3>${esc(n)} (${v.length})</h3>${v.map(registro).join("")}` : ""; }).join("") : l.map(registro).join("");
+  return grupo("Tarefas", t, false) + (regs || (t.length ? "" : vazio("Nada cadastrado aqui ainda.")));
+}
+const arquivo = m => { const l = e.tarefas.filter(t => t.empresa === m.id && t.situacao === "feita").sort((a, b) => b.feitaEm - a.feitaEm); return l.length ? `<ul class="tarefas">${l.slice(0, 200).map(t => linhaTarefa(t, false)).join("")}</ul>` + (l.length > 200 ? vazio("Mostrando as 200 mais recentes de " + l.length + ".") : "") : vazio("Nenhuma tarefa concluída ainda."); };
+function geralDe(m) {
+  const l = R.registrosDe(e, m.id), t = R.abertas(e, m.id), meta = l.find(r => r.meta && r.data && R.pendente(e, r)); let h = "";
+  if (meta) { const n = R.diasAte(meta.data), x = esc(meta.titulo); h += `<p class="grande">${n > 1 ? "Faltam " + n + " dias: " + x : n === 1 ? "É amanhã: " + x : n === 0 ? "É hoje: " + x : x + ": a data passou há " + R.plural(-n, "dia", "dias")}</p>`; }
+  const agenda = l.filter(r => r.data && !r.meta && R.pendente(e, r)).slice(0, 6);
+  h += grupo("Em trabalho", t.filter(x => R.trabalhando(e, x)), false) + grupo("Outras tarefas", t.filter(x => !R.trabalhando(e, x)), false);
+  if (agenda.length) h += `<h3>Próximas datas das áreas</h3><ul class="tarefas">${agenda.map(r => { const a = R.areaDe(e, m.id, r.area), atras = R.registroAtrasado(e, r); return `<li class="tarefa"><button type="button" class="txt" data-reg-ir="${esc(r.id)}" data-k="g${esc(r.id)}">${esc(r.titulo)}<small class="${atras ? "atraso" : ""}">${atras ? "Atrasado: " : ""}${R.quando(r.data)} · ${esc(a.nome)}</small></button><b class="pilula p${r.passo}">${esc(a.estados[r.passo])}</b></li>`; }).join("")}</ul>`;
+  return h || vazio("Nada por aqui ainda.");
+}
+
+function cena(tempo = 0) {
+  const c = document.getElementById("cena"), r = rota(); if (!c) return;
+  if (r.t === "recepcao") return D.recepcao(c, e, tempo);
+  if (r.t === "sala") { const m = R.empresa(e, r.id); return D.sala(c, m, situacoes(m), R.abertas(e, m.id).map(t => ({ atraso: R.tarefaAtrasada(t), trabalho: R.trabalhando(e, t) })), tempo); }
+  D.fachada(c, e, Object.fromEntries(e.empresas.map(m => [m.id, situacoes(m)])));
+}
+const movimenta = () => { const r = rota(), m = r.t === "sala" && R.empresa(e, r.id); return !!m && m.aberta && !D.calmo() && (m.decoracao === "tecnologia" || R.abertas(e, m.id).some(t => R.trabalhando(e, t))); };
+function quadro(t) { if (!e || !movimenta()) { anim = 0; return; } if (t - ultimo > 80) { cena(t); ultimo = t; } anim = requestAnimationFrame(quadro); }
+function mostrar() {
+  if (!e) { topo.hidden = true; tela.innerHTML = Editor.inicio(); return; }
+  topo.hidden = false;
+  const r = rota(), k = document.activeElement?.dataset?.k;
+  document.title = e.predio.nome; document.getElementById("nome").textContent = e.predio.nome; document.getElementById("frase").textContent = e.predio.frase;
+  document.documentElement.style.setProperty("--predio", e.predio.cor);
+  for (const b of topo.querySelectorAll("[data-ir]")) b.setAttribute("aria-current", String(b.dataset.ir === (r.t === "fachada" ? "" : r.t)));
+  topo.querySelector("[data-ir=ajustes]").hidden = !edita();
+  tela.innerHTML = (Object.hasOwn(TELAS, r.t) ? TELAS[r.t] : TELAS.perdida)(r);
+  if (k) tela.querySelector(`[data-k="${CSS.escape(k)}"]`)?.focus({ preventScroll: true });
+  if (R.empresa(e, r.id) || r.t !== "sala") cena(performance.now());
+  if (!anim && movimenta()) anim = requestAnimationFrame(quadro);
+}
+let antes = rota();
+addEventListener("hashchange", () => {
+  if (!e) return mostrar();
+  const r = rota(), mesma = r.t === antes.t && r.id === antes.id; antes = r; mostrar();
+  if (!mesma) { scrollTo(0, 0); tela.querySelector("h2")?.focus({ preventScroll: true }); }
+  else if (innerWidth <= 820) document.getElementById("conteudo")?.scrollIntoView();
+});
+
+const av = document.getElementById("aviso"); let volta = null, relogio = 0;
+function aviso(texto, desfazer) {
+  if (av.matches(":popover-open")) av.hidePopover();
+  (document.querySelector("dialog[open]") || document.body).append(av);
+  av.firstElementChild.textContent = texto; volta = desfazer || null; av.lastElementChild.hidden = !volta; av.showPopover();
+  clearTimeout(relogio); relogio = setTimeout(fecharAviso, 7000);
+}
+const fecharAviso = () => { volta = null; if (av.matches(":popover-open")) av.hidePopover(); };
+av.lastElementChild.onclick = () => { const v = volta; fecharAviso(); v?.(); };
+async function copiar(v) {
+  try { await navigator.clipboard.writeText(v); return true; } catch {}
+  const t = document.createElement("textarea"); t.value = v; t.style.cssText = "position:fixed;opacity:0"; (document.querySelector("dialog[open]") || document.body).append(t); t.select();
+  let ok = false; try { ok = document.execCommand("copy"); } catch {} t.remove(); return ok;
+}
+
+document.addEventListener("click", async ev => {
+  const b = ev.target.closest("button"); if (!b || b.disabled) return; const d = b.dataset;
+  if (d.ir !== undefined) return ir(...d.ir.split("/"));
+  if (d.a === "mais") { vez++; return mostrar(); }
+  if (d.so !== undefined) { so = d.so; return mostrar(); }
+  if (d.regIr) { const r = e.registros.find(x => x.id === d.regIr); if (r) { abertos.add(r.id); ir("sala", r.empresa, r.area); } return; }
+  if (d.copiar) { const r = e.registros.find(x => x.id === d.copiar); if (r) aviso(await copiar(r.texto) ? "Texto copiado." : "Não consegui copiar. Selecione o texto e use Ctrl+C."); return; }
+  if (d.ed) globalThis.Editor?.acao(d.ed, d, b);
+});
+document.addEventListener("toggle", ev => { const id = ev.target.dataset?.reg; if (id) ev.target.open ? abertos.add(id) : abertos.delete(id); }, true);
+setInterval(() => { if (R.hoje() !== dia) { dia = R.hoje(); mostrar(); } }, 30000);
+
+globalThis.Predio = { get estado() { return e; }, set estado(v) { e = v; }, mostrar, ir, rota, aviso, fecharAviso, copiar, esc, botao };
+addEventListener("DOMContentLoaded", () => {
+  if (globalThis.Editor) Editor.comecar(); else { e = predioDemo(); mostrar(); }
+});
+}
