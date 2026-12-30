@@ -41,6 +41,7 @@ h3{font-size:16px;font-weight:750;margin:20px 0 4px;color:#c9e3e4}
 .secretaria img{width:76px;height:76px;image-rendering:pixelated;border-radius:12px;background:#7a4a5c}
 .secretaria>div{background:var(--tinta);color:#14222b;border-radius:4px 12px 12px 12px;padding:12px 14px}.secretaria small{color:#4c626d}.secretaria p{margin:4px 0 10px;overflow-wrap:anywhere}.secretaria :focus-visible{outline-color:#14222b}
 
+.dia{list-style:none;margin:12px 0 0;padding:0}.dia li{display:flex;align-items:center;gap:14px;border-top:1px solid var(--linha);padding:8px 0}.dia li>b{flex:none;width:36px;height:36px;border-radius:8px;display:grid;place-items:center;background:var(--c);color:var(--fundo);font-size:18px}.dia .txt{font-size:18px}.dia+.sub{margin-top:10px}.dia~h2{margin-top:28px}
 .tarefas{list-style:none;margin:0;padding:0}.tarefa{display:flex;align-items:center;gap:6px;border-top:1px solid var(--linha);padding:3px 0}
 .marca{flex:none;width:44px;height:44px;background:none;border:0;display:grid;place-items:center;padding:0}.marca i{width:22px;height:22px;border:2px solid #79c5c7;border-radius:5px;position:relative}.marca:hover i{background:#234b54}
 .feita .marca i{background:var(--acao);border-color:var(--acao)}.feita .marca i::after{content:"";position:absolute;inset:1px 5px 4px;border:solid var(--fundo);border-width:0 3px 3px 0;rotate:45deg}

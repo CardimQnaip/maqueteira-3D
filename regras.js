@@ -94,6 +94,32 @@ function recado(e, vez = 0) {
   return { fala: plural(n, "tarefa em trabalho", "tarefas em trabalho") + " e " + resto.length + " esperando, sem prazo apertado.", tarefa: null };
 }
 
+function resumoDoDia(e, quantas = 3) {
+  const T = hoje(), aberta = x => empresa(e, x.empresa).aberta, dias = x => x.data ? diasAte(x.data) : null;
+  const nivel = c => { const d = c.dias; return d !== null && d < 0 ? 0 : d === 0 ? 1 : c.item.meta && d <= 7 ? 2 : d !== null && d <= 3 ? 3 : c.trabalho ? 4 : d !== null ? 5 : 6; };
+  const motivo = c => { const d = c.dias, p = c.trabalho ? "Em trabalho, " : "", s = d === null ? "" : d < 0 ? (d === -1 ? "venceu ontem" : "venceu há " + -d + " dias") : d === 0 ? "vence hoje" : d === 1 ? "vence amanhã" : "vence em " + d + " dias"; const m = c.item.meta ? "Meta: " + s : s ? p + s : c.trabalho ? "Em trabalho, sem prazo" : "Sem prazo, esperando há mais tempo"; return m[0].toUpperCase() + m.slice(1); };
+  const tudo = [
+    ...abertas(e).map(item => ({ tipo: "tarefa", item, trabalho: item.situacao === "fazendo" })),
+    ...e.registros.filter(r => pendente(e, r) && r.data).map(item => ({ tipo: "registro", item, trabalho: false })),
+  ].map(c => ({ ...c, dias: dias(c.item) })).map(c => ({ ...c, nivel: nivel(c), motivo: motivo(c) }));
+  const valem = tudo.filter(c => aberta(c.item)).sort((a, b) => a.nivel - b.nivel || porData(a.item, b.item)), lista = [], vistas = new Set();
+  while (lista.length < quantas && valem.length) {
+    const n = valem[0].nivel, i = Math.max(0, valem.findIndex(c => c.nivel === n && !vistas.has(c.item.empresa))), [c] = valem.splice(i, 1);
+    lista.push(c); vistas.add(c.item.empresa);
+  }
+  const conta = f => tudo.filter(c => aberta(c.item) && f(c)).length;
+  return { lista, atrasos: conta(c => c.nivel === 0), hoje: conta(c => c.item.data === T), fechadas: tudo.filter(c => !aberta(c.item) && c.nivel === 0).length };
+}
+function fraseDoDia(r) {
+  if (!r.lista.length) return "Nada esperando por você hoje.";
+  const p = [r.atrasos ? plural(r.atrasos, "atraso", "atrasos") : "nenhum atraso", r.hoje ? plural(r.hoje, "prazo hoje", "prazos hoje") : "nenhum prazo hoje"].join(" e ");
+  return p[0].toUpperCase() + p.slice(1) + ". " + (r.lista.length > 1 ? "Comece por estas:" : "Comece por esta:");
+}
+function textoDoDia(e) {
+  const r = resumoDoDia(e);
+  return [e.predio.nome + ", " + hoje().split("-").reverse().join("/"), fraseDoDia(r), ...r.lista.map((c, i) => (i + 1) + ". " + c.item.titulo + " (" + empresa(e, c.item.empresa).nome + "): " + c.motivo[0].toLowerCase() + c.motivo.slice(1))].join("\n");
+}
+
 function textoParaIA(e, empId, arId, pedido) {
   const m = empresa(e, empId), a = areaDe(e, empId, arId), br = d => d.split("-").reverse().join("/"), corta = s => { s = s.replace(/\s+/g, " ").trim(); return s.length > 300 ? s.slice(0, 300) + "…" : s; };
   const quem = x => pessoa(e, x.quem), extra = x => (x.data ? ", " + br(x.data) : "") + (quem(x) ? ", " + quem(x) : "") + (x.texto ? ": " + corta(x.texto) : "");
@@ -104,5 +130,5 @@ function textoParaIA(e, empId, arId, pedido) {
     ...(ts.length ? ["", "TAREFAS ABERTAS", ...ts.map(t => "- " + t.titulo + (trabalhando(e, t) ? " [em trabalho]" : "") + extra(t))] : []),
     "", "COMO RESPONDER", "Português simples. Não publique, cobre, contrate nem envie nada sem minha autorização. No final, resuma o que foi feito, o que foi decidido e o que falta."].join("\n");
 }
-globalThis.Regras = { hoje, dataOk, plural, novoId, SITUACOES, DECORACOES, LIMITE, PASSOS, areasDe, linkOk, limpar, empresa, areaDe, pessoa, abertas, trabalhando, tarefaAtrasada, pendente, registroAtrasado, registrosDe, situacaoArea, quando, diasAte, recado, textoParaIA };
+globalThis.Regras = { hoje, dataOk, plural, novoId, SITUACOES, DECORACOES, LIMITE, PASSOS, areasDe, linkOk, limpar, empresa, areaDe, pessoa, abertas, trabalhando, tarefaAtrasada, pendente, registroAtrasado, registrosDe, situacaoArea, quando, diasAte, recado, resumoDoDia, fraseDoDia, textoDoDia, textoParaIA };
 }
