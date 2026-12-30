@@ -49,7 +49,7 @@ globalThis.predioDemo = () => {
   tarefa("carga", 1, "Repor caixas médias", 2, 2);
   tarefa("carga", 2, "Combinar rota da zona norte", 4, 1);
   reg("carga", 0, "Lote da Loja Girassol", 1, 2, 1);
-  reg("carga", 1, "Fita adesiva", -2, 2, 0, "Restam quatro rolos.");
+  reg("carga", 1, "Comprar fita adesiva", -2, 2, 0, "Restam quatro rolos.");
   reg("carga", 3, "Alugar um segundo carro?", 11, 1, 0);
   return limpar(e);
 };
