@@ -1,8 +1,8 @@
 {
 const R = Regras, D = Desenho, tela = document.getElementById("tela"), topo = document.getElementById("topo");
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + ";");
-let e = null, vez = 0, so = "", anim = 0, ultimo = 0, dia = R.hoje();
-const abertos = new Set();
+let e = null, vez = 0, so = "", diaSel = "", busca = "", anim = 0, ultimo = 0, dia = R.hoje();
+const abertos = new Set(), MESES = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
 const edita = () => !!globalThis.Editor;
 const rota = () => { const [t, id, a] = location.hash.slice(1).split("/"); return { t: t || "fachada", id: id || "", a: a || "geral" }; };
 const ir = (...p) => { const h = "#" + p.filter(Boolean).join("/"); h === (location.hash || "#") ? mostrar() : location.hash = h; };
@@ -11,10 +11,10 @@ const situacoes = m => m.areas.map(a => R.situacaoArea(e, m.id, a.id));
 const linkHtml = l => `<a class="ext" href="${esc(l.href)}" target="_blank" rel="noopener noreferrer">${esc(l.nome)} ↗</a>`;
 const botao = (texto, dados, classe = "") => `<button type="button" class="bt ${classe}" ${dados}>${texto}</button>`;
 
-function linhaTarefa(t, comEmpresa) {
+function linhaTarefa(t, comEmpresa, nota = "") {
   const atras = R.tarefaAtrasada(t), feita = t.situacao === "feita", on = R.trabalhando(e, t), id = esc(t.id), m = R.empresa(e, t.empresa), ed = edita();
-  const info = [comEmpresa ? m.nome + (m.aberta ? "" : " (fechado)") : R.areaDe(e, t.empresa, t.area)?.nome, t.data ? (atras ? "Atrasada: " : "") + R.quando(t.data) : "", R.pessoa(e, t.quem), !comEmpresa && t.texto ? (t.texto.length > 110 ? t.texto.slice(0, 110) + "…" : t.texto) : ""].filter(Boolean).map(esc).join(" · ");
-  const miolo = `${esc(t.titulo)}${info ? `<small class="${atras ? "atraso" : ""}">${info}</small>` : ""}`;
+  const info = [comEmpresa ? m.nome + (m.aberta ? "" : " (fechado)") : R.areaDe(e, t.empresa, t.area)?.nome, t.data ? (atras ? "Atrasada: " : "") + R.quando(t.data) : "", t.repete ? R.REPETE[t.repete] : "", R.pessoa(e, t.quem), !comEmpresa && t.texto ? (t.texto.length > 110 ? t.texto.slice(0, 110) + "…" : t.texto) : ""].filter(Boolean).map(esc).join(" · ");
+  const miolo = `${esc(t.titulo)}${info ? `<small class="${atras ? "atraso" : ""}">${info}</small>` : ""}${nota ? `<small>${esc(nota)}</small>` : ""}`;
   return `<li class="tarefa ${feita ? "feita" : ""}">` + (ed ? `<button type="button" class="marca" data-ed="concluir" data-id="${id}" data-k="c${id}" aria-label="${feita ? "Reabrir" : "Concluir"}: ${esc(t.titulo)}"><i></i></button><button type="button" class="txt" data-ed="tarefa" data-id="${id}" data-k="t${id}">${miolo}</button>` : `<div class="txt">${miolo}</div>`) +
     (feita ? "" : ed ? `<button type="button" class="st ${on ? "on" : ""}" data-ed="trabalhar" data-id="${id}" data-k="s${id}" aria-pressed="${on}">${on ? "Em trabalho" : "Trabalhar"}</button>` : on ? '<span class="st on">Em trabalho</span>' : "") + "</li>";
 }
@@ -26,6 +26,22 @@ function registro(r) {
     (r.texto ? `<p>${esc(r.texto)}</p>` : edita() || r.links.length ? "" : "<p>Sem anotações.</p>") +
     (edita() && a.estados ? `<div class="linha" role="group" aria-label="Situação">${a.estados.map((n, k) => `<button type="button" class="bt ${k === r.passo ? "cheio" : ""}" data-ed="passo" data-passo="${k}" data-id="${id}" data-k="z${k}${id}" aria-pressed="${k === r.passo}">${esc(n)}</button>`).join("")}</div>` : "") +
     `<div class="linha">${r.links.map(linkHtml).join("")}${r.texto ? botao("Copiar texto", `data-copiar="${id}" data-k="y${id}"`) : ""}${edita() ? botao("Editar", `data-ed="registro" data-id="${id}" data-k="x${id}"`) : ""}</div></div></details>`;
+}
+function linhaRegistro(x, completa, nota = "") {
+  const y = R.empresa(e, x.empresa), a = R.areaDe(e, x.empresa, x.area), atras = R.registroAtrasado(e, x);
+  const info = [y.nome + (y.aberta ? "" : " (fechado)"), a.nome, completa && x.data ? (atras ? "Atrasado: " : "") + R.quando(x.data) : "", completa ? R.pessoa(e, x.quem) : "", x.meta ? "Meta principal" : ""].filter(Boolean).map(esc).join(" · ");
+  return `<li class="tarefa"><button type="button" class="txt" data-reg-ir="${esc(x.id)}" data-k="g${esc(x.id)}">${esc(x.titulo)}<small class="${atras ? "atraso" : ""}">${info}</small>${nota ? `<small>${esc(nota)}</small>` : ""}</button>${a.estados ? `<b class="pilula p${x.passo}">${esc(a.estados[x.passo])}</b>` : ""}</li>`;
+}
+function achados() {
+  const q = busca.trim(), l = R.buscar(e, q), max = 60, nota = c => c.titulo ? "" : R.trecho(c.item.texto, q);
+  if (!l.length) return `<p class="sub" role="status">${q.length < 2 ? "Digite pelo menos duas letras. Não precisa de acento." : "Não achei nada. Tente menos palavras."}</p>`;
+  const linha = c => {
+    const x = c.item, id = esc(x.id), emp = c.tipo === "empresa";
+    if (c.tipo === "tarefa") return linhaTarefa(x, true, nota(c));
+    if (c.tipo === "registro") return linhaRegistro(x, true, nota(c));
+    return `<li class="tarefa"><button type="button" class="txt" data-ir="${emp ? "sala/" + id : "equipe"}" data-k="b${id}">${esc(x.nome)}<small>${emp ? "Empresa · " + contagem(x.id).texto : "Equipe" + (x.papel ? " · " + esc(x.papel) : "")}</small></button></li>`;
+  };
+  return `<p class="sub" role="status">${R.plural(l.length, "resultado", "resultados")}${l.length > max ? ", mostrando os " + max + " primeiros" : ""}.</p><ul class="tarefas">${l.slice(0, max).map(linha).join("")}</ul>`;
 }
 function secretaria() {
   const { fala, tarefa } = R.recado(e, vez);
@@ -73,6 +89,25 @@ const TELAS = {
       `<div id="conteudo"><nav class="fichas" aria-label="Áreas do escritório">${chips}</nav><h2 class="titulo">${ar ? esc(ar.nome) : arq ? "Arquivo" : "Visão geral"}</h2><p class="sub">${ar ? esc(ar.dica) : arq ? "Tarefas concluídas, da mais recente para a mais antiga." : esc(m.resumo) || "O que está acontecendo nesta empresa."}</p>${acoes ? `<div class="linha acoes">${acoes}</div>` : ""}` +
       (ar ? daArea(m, ar) : arq ? arquivo(m) : geralDe(m)) + "</div></section>";
   },
+  calendario({ id }) {
+    if (so && !R.empresa(e, so)) so = "";
+    const T = R.hoje(), mes = /^\d{4}-(0[1-9]|1[0-2])$/.test(id) ? id : T.slice(0, 7), [ano, m] = mes.split("-").map(Number), l = R.agendaDoMes(e, mes, so), dias = new Date(ano, m, 0).getDate(), antes = new Date(ano, m - 1, 1).getDay();
+    if (!diaSel.startsWith(mes)) diaSel = T.startsWith(mes) ? T : l[0]?.data || mes + "-01";
+    const nome = MESES[m - 1], conta = f => l.filter(f).length, reais = conta(c => c.tipo !== "previsto"), atras = conta(c => c.atraso), prev = l.length - reais, diz = d => Number(d.slice(8)) + " de " + nome.toLowerCase();
+    const ficha = c => { const x = R.empresa(e, c.item.empresa); return `<i class="${c.tipo === "previsto" ? "prev" : ""} ${c.atraso ? "tarde" : ""}" style="--c:${x.cor}">${esc(c.item.titulo)}</i>`; };
+    const casa = k => { const d = mes + "-" + String(k).padStart(2, "0"), v = l.filter(c => c.data === d), a = v.filter(c => c.atraso).length; return `<button type="button" class="${d === T ? "hoje" : ""}" data-dia="${d}" data-k="q${d}" aria-pressed="${d === diaSel}" aria-label="${diz(d)}${d === T ? ", hoje" : ""}, ${v.length ? R.plural(v.length, "prazo", "prazos") : "livre"}${a ? ", " + R.plural(a, "atrasado", "atrasados") : ""}"><b>${k}</b>${v.slice(0, 3).map(ficha).join("")}${v.length > 3 ? `<small>+${v.length - 3}</small>` : ""}</button>`; };
+    const linha = c => { const x = c.item, y = R.empresa(e, x.empresa); if (c.tipo === "tarefa") return linhaTarefa(x, true);
+      if (c.tipo === "previsto") return `<li class="tarefa previsto"><div class="txt">${esc(x.titulo)}<small>${esc(y.nome)} · ${R.REPETE[x.repete]}. Aparece quando a anterior for concluída.</small></div></li>`;
+      return linhaRegistro(x); };
+    const doDia = l.filter(c => c.data === diaSel), seta = (n, t, s) => `<button type="button" class="bt x" data-ir="calendario/${R.mesMais(mes, n)}" data-k="cm${n}" aria-label="${t}">${s}</button>`;
+    return `<section class="duas calendario"><div><div class="cabeca"><h2 tabindex="-1">${nome} de ${ano}</h2><div class="linha">${seta(-1, "Mês anterior", "‹")}${botao("Hoje", `data-dia="${T}" data-k="cmh"`)}${seta(1, "Próximo mês", "›")}</div></div>` +
+      `<p class="sub" role="status">${l.length ? [reais ? R.plural(reais, "prazo", "prazos") : "", atras ? R.plural(atras, "atrasado", "atrasados") : "", prev ? R.plural(prev, "previsto", "previstos") : ""].filter(Boolean).join(", ") + "." : "Nenhum prazo neste mês."}</p>` +
+      `<div class="fichas">${[["", "Todas"], ...e.empresas.slice().reverse().map(x => [x.id, x.nome, x.cor])].map(([k, n, c]) => `<button type="button" data-so="${esc(k)}" data-k="h${esc(k)}" aria-pressed="${so === k}">${c ? `<i class="cor" style="--c:${c}"></i>` : ""}${esc(n)}</button>`).join("")}</div>` +
+      `<div class="semana" aria-hidden="true">${["dom", "seg", "ter", "qua", "qui", "sex", "sáb"].map(x => `<span>${x}</span>`).join("")}</div><div class="mes">${"<span></span>".repeat(antes)}${Array.from({ length: dias }, (_, k) => casa(k + 1)).join("")}</div>${prev ? '<p class="sub">Com borda tracejada: repetição prevista.</p>' : ""}</div>` +
+      `<div><h2 class="titulo" id="dodia">${diaSel === T ? "Hoje, " : ""}${diz(diaSel)}</h2><p class="sub">${new Date(ano, m - 1, Number(diaSel.slice(8))).toLocaleDateString("pt-BR", { weekday: "long" })}</p>${edita() && e.empresas.length ? `<div class="linha acoes">${botao("Nova tarefa neste dia", `data-ed="tarefa" data-data="${diaSel}"`, "cheio")}</div>` : ""}` +
+      (doDia.length ? `<ul class="tarefas">${doDia.map(linha).join("")}</ul>` : vazio("Nada marcado para este dia.")) + "</div></section>";
+  },
+  buscar: () => `<section class="larga"><h2 tabindex="-1">Buscar no prédio</h2><p class="sub">Procura em todas as empresas: tarefas, registros, arquivo e equipe.</p><div class="campos"><label>O que você procura?<input type="search" id="busca" data-k="busca" value="${esc(busca)}" maxlength="100" autocomplete="off" enterkeyhint="search"></label></div><div id="achados">${achados()}</div></section>`,
   equipe() {
     const l = R.abertas(e), sem = l.filter(t => !t.quem);
     return `<section class="larga"><h2 tabindex="-1">Equipe</h2><p class="sub">As tarefas abertas de cada pessoa, em todas as empresas.</p><div class="pessoas">${e.equipe.map(p => { const v = l.filter(t => t.quem === p.id); return `<section><h2 class="menor">${esc(p.nome)}</h2><p class="sub">${esc(p.papel)}</p>${v.length ? `<ul class="tarefas">${v.map(t => linhaTarefa(t, true)).join("")}</ul>` : vazio("Nenhuma tarefa.")}</section>`; }).join("")}${sem.length ? `<section><h2 class="menor">Sem responsável</h2><ul class="tarefas">${sem.map(t => linhaTarefa(t, true)).join("")}</ul></section>` : ""}</div>${!e.equipe.length && !sem.length ? vazio("Ninguém cadastrado ainda.") : ""}</section>`;
@@ -119,8 +154,8 @@ function mostrar() {
 let antes = rota();
 addEventListener("hashchange", () => {
   if (!e) return mostrar();
-  const r = rota(), mesma = r.t === antes.t && r.id === antes.id; antes = r; mostrar();
-  if (!mesma) { scrollTo(0, 0); tela.querySelector("h2")?.focus({ preventScroll: true }); }
+  const r = rota(), mesma = r.t === antes.t && (r.id === antes.id || r.t === "calendario"); antes = r; mostrar();
+  if (!mesma) { scrollTo(0, 0); (document.getElementById("busca") || tela.querySelector("h2"))?.focus({ preventScroll: true }); }
   else if (innerWidth <= 820) document.getElementById("conteudo")?.scrollIntoView();
 });
 
@@ -145,10 +180,12 @@ document.addEventListener("click", async ev => {
   if (d.a === "dia") { const t = R.textoDoDia(e); return aviso(await copiar(t) ? "Resumo copiado. É só colar onde quiser." : "Não consegui copiar neste navegador."); }
   if (d.a === "mais") { vez++; return mostrar(); }
   if (d.so !== undefined) { so = d.so; return mostrar(); }
+  if (d.dia) { diaSel = d.dia; ir("calendario", d.dia.slice(0, 7)); if (innerWidth <= 820) document.getElementById("dodia")?.scrollIntoView({ block: "nearest" }); return; }
   if (d.regIr) { const r = e.registros.find(x => x.id === d.regIr); if (r) { abertos.add(r.id); ir("sala", r.empresa, r.area); } return; }
   if (d.copiar) { const r = e.registros.find(x => x.id === d.copiar); if (r) aviso(await copiar(r.texto) ? "Texto copiado." : "Não consegui copiar. Selecione o texto e use Ctrl+C."); return; }
   if (d.ed) globalThis.Editor?.acao(d.ed, d, b);
 });
+document.addEventListener("input", ev => { if (ev.target.id === "busca") { busca = ev.target.value; document.getElementById("achados").innerHTML = achados(); } });
 document.addEventListener("toggle", ev => { const id = ev.target.dataset?.reg; if (id) ev.target.open ? abertos.add(id) : abertos.delete(id); }, true);
 setInterval(() => { if (R.hoje() !== dia) { dia = R.hoje(); mostrar(); } }, 30000);
 

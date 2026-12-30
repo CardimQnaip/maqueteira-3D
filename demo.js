@@ -12,7 +12,7 @@ globalThis.predioDemo = () => {
     e.empresas.push({ id, nome, cor, decoracao, resumo, aberta, areas, limites: "Exemplo fictício." });
   };
   const comum = (empresa, a, titulo, dias, quem, texto) => ({ id: "d" + ++n, empresa, area: a < 0 ? "" : empresa + "-a" + a, titulo, data: dias === null ? "" : hoje(dias), quem: quem ? "p" + quem : "", texto, criada: n, links: [] });
-  const tarefa = (emp, a, t, dias, quem, situacao = "fazer", texto = "") => e.tarefas.push({ ...comum(emp, a, t, dias, quem, texto), situacao, feitaEm: situacao === "feita" ? Date.now() - n * 36e5 : 0 });
+  const tarefa = (emp, a, t, dias, quem, situacao = "fazer", texto = "", repete = "") => e.tarefas.push({ ...comum(emp, a, t, dias, quem, texto), repete, situacao, feitaEm: situacao === "feita" ? Date.now() - n * 36e5 : 0 });
   const reg = (emp, a, t, dias, quem, passo = 0, texto = "", meta = false) => e.registros.push({ ...comum(emp, a, t, dias, quem, texto), passo, meta });
 
   emp("consult", "Alecrim Consultoria", "#60e9b2", "consultoria", "Ajuda pequenos negócios a organizar processos.");
@@ -21,7 +21,7 @@ globalThis.predioDemo = () => {
   emp("carga", "Ponte Verde Entregas", "#ecb5e7", "estoque", "Separa e entrega pedidos de lojas parceiras.");
 
   tarefa("consult", 1, "Entregar o mapa de processos", 2, 1, "fazendo", "Falta revisar a parte de compras com o cliente.");
-  tarefa("consult", 3, "Emitir a cobrança do mês", 6, 2);
+  tarefa("consult", 3, "Emitir a cobrança do mês", 6, 2, "fazer", "", "mes");
   tarefa("consult", 2, "Preparar proposta para a padaria", 9, 3);
   reg("consult", 0, "Padaria do Bairro", 4, 1, 1, "Primeira reunião feita. Quer organizar o caixa.");
   reg("consult", 0, "Oficina Dois Irmãos", null, 2, 2, "Projeto concluído.");
@@ -38,7 +38,7 @@ globalThis.predioDemo = () => {
 
   tarefa("cafe", 1, "Fotografar os novos pacotes", 1, 3, "fazendo");
   tarefa("cafe", 0, "Responder pedidos de degustação", 0, 2);
-  tarefa("cafe", 3, "Fechar os números da semana", 5, 1);
+  tarefa("cafe", 3, "Fechar os números da semana", 5, 1, "fazer", "", "semana");
   tarefa("cafe", 1, "Aprovar o rótulo de inverno", -9, 1, "feita");
   reg("cafe", 0, "Cafeteria Esquina Nova", 3, 2, 1, "Pediu proposta para 20 kg por mês.");
   reg("cafe", 1, "Semana do café coado", 14, 3, 1);

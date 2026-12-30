@@ -11,6 +11,7 @@ const plural = (n, um, varios) => n + " " + (n === 1 ? um : varios);
 const novoId = () => [...crypto.getRandomValues(new Uint8Array(12))].map(b => b.toString(16).padStart(2, "0")).join("");
 
 const SITUACOES = ["fazer", "fazendo", "feita"];
+const REPETE = { semana: "Toda semana", quinzena: "A cada duas semanas", mes: "Todo mês", trimestre: "A cada três meses", ano: "Todo ano" };
 const DECORACOES = { consultoria: "Serviços e consultoria", tecnologia: "Tecnologia", comercial: "Comercial e vendas", estoque: "Estoque e logística" };
 const LIMITE = { empresas: 8, areas: 12, equipe: 30, tarefas: 5000, registros: 5000 };
 const PASSOS = ["Pendente", "Em andamento", "Pronto"];
@@ -24,6 +25,19 @@ const MODELOS = {
   estoque: [area("Pedidos", "O que precisa ser separado.", ["A separar", "Separado", "Entregue"]), area("Compras", "O que está acabando.", ["A pedir", "Pedido", "Chegou"]), area("Entregas", "Rotas e combinados."), DECIDIR, DOCS],
 };
 const areasDe = tipo => MODELOS[tipo].map(a => ({ id: novoId(), ...a, estados: a.estados && [...a.estados] }));
+
+const ultimoDia = (a, m) => new Date(a, m, 0).getDate();
+const diaCerto = (data, dia) => { const [a, m, d] = data.split("-").map(Number); return Number.isInteger(dia) && dia <= 31 && Math.min(dia, ultimoDia(a, m)) === d ? dia : d; };
+function proxima(t) {
+  const [a, m, d] = t.data.split("-").map(Number), dias = { semana: 7, quinzena: 14 }[t.repete];
+  if (dias) return iso(new Date(a, m - 1, d + dias));
+  const x = new Date(a, m - 1 + { mes: 1, trimestre: 3, ano: 12 }[t.repete], 1), y = x.getFullYear(), n = x.getMonth() + 1;
+  return iso(new Date(y, n - 1, Math.min(diaCerto(t.data, t.dia), ultimoDia(y, n))));
+}
+function concluir(e, t) {
+  const nova = t.repete && t.data ? { ...structuredClone(t), id: novoId(), data: proxima(t), dia: diaCerto(t.data, t.dia), situacao: "fazer", feitaEm: 0, criada: Date.now() } : null;
+  Object.assign(t, { situacao: "feita", feitaEm: Date.now(), repete: "" }); if (nova) e.tarefas.push(nova); return nova;
+}
 
 const txt = (v, n) => typeof v === "string" ? v.slice(0, n) : "";
 const idOk = v => typeof v === "string" && /^[\w-]{1,64}$/.test(v) ? v : "";
@@ -56,7 +70,10 @@ function limpar(bruto) {
     id: idOk(x.id), empresa: x.empresa, area: emp.get(x.empresa).has(x.area) ? x.area : "", titulo: txt(x.titulo, 200).trim() || "Sem título",
     texto: txt(x.texto, 8000), data: dataOk(x.data), quem: gente.has(x.quem) ? x.quem : "", links: links(x.links), criada: numero(x.criada),
   });
-  e.tarefas = unicos(lista(bruto.tarefas, LIMITE.tarefas).filter(x => emp.has(x.empresa)).map(x => ({ ...comum(x), situacao: SITUACOES.includes(x.situacao) ? x.situacao : "fazer", feitaEm: numero(x.feitaEm) })));
+  e.tarefas = unicos(lista(bruto.tarefas, LIMITE.tarefas).filter(x => emp.has(x.empresa)).map(x => {
+    const t = { ...comum(x), situacao: SITUACOES.includes(x.situacao) ? x.situacao : "fazer", feitaEm: numero(x.feitaEm) };
+    return t.data && t.situacao !== "feita" && Object.hasOwn(REPETE, x.repete) ? { ...t, repete: x.repete, dia: diaCerto(t.data, x.dia) } : t;
+  }));
   e.registros = unicos(lista(bruto.registros, LIMITE.registros).filter(x => emp.has(x.empresa) && emp.get(x.empresa).has(x.area)).map(x => ({ ...comum(x), passo: [0, 1, 2].includes(x.passo) ? x.passo : 0, meta: x.meta === true })));
   return e;
 }
@@ -120,9 +137,39 @@ function textoDoDia(e) {
   return [e.predio.nome + ", " + hoje().split("-").reverse().join("/"), fraseDoDia(r), ...r.lista.map((c, i) => (i + 1) + ". " + c.item.titulo + " (" + empresa(e, c.item.empresa).nome + "): " + c.motivo[0].toLowerCase() + c.motivo.slice(1))].join("\n");
 }
 
+const mesMais = (mes, n) => { const [a, m] = mes.split("-").map(Number); return iso(new Date(a, m - 1 + n, 1)).slice(0, 7); };
+function agendaDoMes(e, mes, emp = "") {
+  const vale = x => !emp || x.empresa === emp, no = x => x.data.slice(0, 7) === mes, l = [];
+  for (const t of abertas(e).filter(t => t.data && vale(t))) {
+    if (no(t)) l.push({ tipo: "tarefa", data: t.data, item: t, atraso: tarefaAtrasada(t) });
+    if (t.repete) for (let x = { ...t, data: proxima(t) }, n = 0; x.data.slice(0, 7) <= mes && n < 3000; x = { ...x, data: proxima(x) }, n++) if (no(x)) l.push({ tipo: "previsto", data: x.data, item: t, atraso: false });
+  }
+  for (const r of e.registros) if (r.data && vale(r) && no(r) && pendente(e, r)) l.push({ tipo: "registro", data: r.data, item: r, atraso: registroAtrasado(e, r) });
+  const ordem = { tarefa: 0, registro: 1, previsto: 2 };
+  return l.sort((a, b) => a.data.localeCompare(b.data) || ordem[a.tipo] - ordem[b.tipo] || a.item.criada - b.item.criada);
+}
+
+const semAcento = s => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+const palavras = q => semAcento(q).split(/\s+/).filter(Boolean).slice(0, 10);
+function buscar(e, q) {
+  const p = palavras(q); if (p.join("").length < 2) return [];
+  const tem = (...v) => { const s = semAcento(v.join(" ")); return p.every(w => s.includes(w)); }, l = [];
+  for (const m of e.empresas) if (tem(m.nome, m.resumo)) l.push({ tipo: "empresa", item: m, titulo: tem(m.nome), aberto: true, vez: Infinity });
+  for (const x of e.equipe) if (tem(x.nome, x.papel)) l.push({ tipo: "pessoa", item: x, titulo: tem(x.nome), aberto: true, vez: Infinity });
+  const junta = (tipo, x, aberto) => { if (tem(x.titulo, x.texto, empresa(e, x.empresa).nome, areaDe(e, x.empresa, x.area)?.nome || "", pessoa(e, x.quem))) l.push({ tipo, item: x, titulo: tem(x.titulo), aberto, vez: x.feitaEm || x.criada }); };
+  for (const t of e.tarefas) junta("tarefa", t, t.situacao !== "feita");
+  for (const r of e.registros) junta("registro", r, pendente(e, r));
+  return l.sort((a, b) => b.titulo - a.titulo || b.aberto - a.aberto || (a.vez === b.vez ? 0 : b.vez - a.vez));
+}
+function trecho(texto, q) {
+  const s = texto.replace(/\s+/g, " ").trim().normalize("NFC"), n = semAcento(s), i = Math.min(...palavras(q).map(w => n.indexOf(w)).filter(k => k >= 0));
+  if (!Number.isFinite(i)) return "";
+  const de = Math.max(0, i - 40), ate = i + 80; return (de ? "…" : "") + s.slice(de, ate).trim() + (ate < s.length ? "…" : "");
+}
+
 function textoParaIA(e, empId, arId, pedido) {
   const m = empresa(e, empId), a = areaDe(e, empId, arId), br = d => d.split("-").reverse().join("/"), corta = s => { s = s.replace(/\s+/g, " ").trim(); return s.length > 300 ? s.slice(0, 300) + "…" : s; };
-  const quem = x => pessoa(e, x.quem), extra = x => (x.data ? ", " + br(x.data) : "") + (quem(x) ? ", " + quem(x) : "") + (x.texto ? ": " + corta(x.texto) : "");
+  const quem = x => pessoa(e, x.quem), extra = x => (x.data ? ", " + br(x.data) : "") + (x.repete ? ", " + REPETE[x.repete].toLowerCase() : "") + (quem(x) ? ", " + quem(x) : "") + (x.texto ? ": " + corta(x.texto) : "");
   const rs = a ? registrosDe(e, empId, a.id) : registrosDe(e, empId).filter(r => pendente(e, r)), ts = abertas(e, empId).filter(t => !a || t.area === a.id);
   return ["Ajude com a empresa " + m.nome + (a ? ", área " + a.nome : "") + ".", "", "PEDIDO", pedido.trim() || "(escreva aqui o que você quer)", "", "SITUAÇÃO EM " + br(hoje()),
     ...(m.resumo ? [m.resumo] : []), ...(m.limites ? ["Limites: " + m.limites] : []),
@@ -130,5 +177,5 @@ function textoParaIA(e, empId, arId, pedido) {
     ...(ts.length ? ["", "TAREFAS ABERTAS", ...ts.map(t => "- " + t.titulo + (trabalhando(e, t) ? " [em trabalho]" : "") + extra(t))] : []),
     "", "COMO RESPONDER", "Português simples. Não publique, cobre, contrate nem envie nada sem minha autorização. No final, resuma o que foi feito, o que foi decidido e o que falta."].join("\n");
 }
-globalThis.Regras = { hoje, dataOk, plural, novoId, SITUACOES, DECORACOES, LIMITE, PASSOS, areasDe, linkOk, limpar, empresa, areaDe, pessoa, abertas, trabalhando, tarefaAtrasada, pendente, registroAtrasado, registrosDe, situacaoArea, quando, diasAte, recado, resumoDoDia, fraseDoDia, textoDoDia, textoParaIA };
+globalThis.Regras = { hoje, dataOk, plural, novoId, SITUACOES, REPETE, DECORACOES, LIMITE, PASSOS, areasDe, proxima, concluir, linkOk, limpar, empresa, areaDe, pessoa, abertas, trabalhando, tarefaAtrasada, pendente, registroAtrasado, registrosDe, situacaoArea, quando, diasAte, recado, resumoDoDia, fraseDoDia, textoDoDia, mesMais, agendaDoMes, buscar, trecho, textoParaIA };
 }
