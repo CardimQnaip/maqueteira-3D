@@ -12,8 +12,8 @@ const novoId = () => [...crypto.getRandomValues(new Uint8Array(12))].map(b => b.
 
 const SITUACOES = ["fazer", "fazendo", "feita"];
 const REPETE = { semana: "Toda semana", quinzena: "A cada duas semanas", mes: "Todo mês", trimestre: "A cada três meses", ano: "Todo ano" };
-const DECORACOES = { consultoria: "Serviços e consultoria", tecnologia: "Tecnologia", comercial: "Comercial e vendas", estoque: "Estoque e logística", loja: "Loja", galpao: "Galpão", consultorio: "Clínica de odontologia e estética", lanchonete: "Lanchonete e padaria" };
-const PROPRIAS = { galpao: "Galpão", consultorio: "Clínica", lanchonete: "Lanchonete e padaria" };
+const DECORACOES = { consultoria: "Serviços e consultoria", tecnologia: "Tecnologia", comercial: "Comercial e vendas", estoque: "Estoque e logística", loja: "Loja", galpao: "Galpão com docas e mezanino", varejo: "Loja de varejo com dois andares", consultorio: "Clínica de odontologia e estética", lanchonete: "Lanchonete e padaria" };
+const PROPRIAS = { galpao: "Galpão", varejo: "Loja de varejo", consultorio: "Clínica", lanchonete: "Lanchonete e padaria" };
 const propria = m => Object.hasOwn(PROPRIAS, m.decoracao), andares = e => e.empresas.filter(m => !propria(m));
 const LIMITE = { empresas: 8, areas: 12, equipe: 30, tarefas: 5000, registros: 5000 };
 const PASSOS = ["Pendente", "Em andamento", "Pronto"];
@@ -27,6 +27,7 @@ const MODELOS = {
   estoque: [area("Pedidos", "O que precisa ser separado.", ["A separar", "Separado", "Entregue"]), area("Compras", "O que está acabando.", ["A pedir", "Pedido", "Chegou"]), area("Entregas", "Rotas e combinados."), DECIDIR, DOCS],
   loja: [area("Vendas", "Pedidos e clientes que pedem atenção.", ["Novo", "Em atendimento", "Concluído"]), area("Reposição", "O que está acabando na prateleira.", ["A pedir", "Pedido", "Chegou"]), area("Fornecedores", "Combinados, prazos e trocas."), area("Caixa", "Contas, fechamento e pagamentos."), DECIDIR, DOCS],
   galpao: [area("Recebimento", "Cargas que vão chegar.", ["Previsto", "Descarregando", "Guardado"]), area("Conferência", "O que precisa ser contado e conferido.", ["A conferir", "Conferindo", "Conferido"]), area("Separação", "O que precisa ser separado.", ["A separar", "Separando", "Pronto"]), area("Expedição", "Saídas, rotas e transportadoras.", ["A sair", "Em rota", "Entregue"]), area("Manutenção", "Máquinas, empilhadeira e segurança."), area("Escritório", "Contas, contratos e decisões, no mezanino."), DOCS],
+  varejo: [area("Vendas", "Pedidos e clientes da loja que pedem atenção.", ["Novo", "Em atendimento", "Concluído"]), area("Clientes fixos", "Quem compra sempre, propostas e entregas.", ["Contato", "Proposta", "Atendido"]), area("Reposição", "O que falta nas prateleiras da loja.", ["A repor", "Separado", "Reposto"]), area("Caixa", "Fechamento, contas e pagamentos."), area("Estoque", "O que está guardado no segundo andar.", ["A pedir", "Pedido", "Chegou"]), area("Reuniões", "Assuntos, datas e o que ficou combinado.", ["Marcada", "Em preparo", "Feita"]), DOCS],
   consultorio: [area("Agenda", "Organização dos dias e horários. Não escreva nome nem dado de paciente."), area("Retornos", "Contatos a fazer. Não escreva nome nem dado de paciente.", ["A fazer", "Aguardando", "Feito"]), area("Odontologia", "Equipamentos e rotina da sala. Não escreva nome nem dado de paciente."), area("Estética", "Equipamentos e rotina da sala. Não escreva nome nem dado de paciente."), area("Materiais", "O que está acabando.", ["A pedir", "Pedido", "Chegou"]), area("Contas", "Aluguel, impostos e pagamentos."), DOCS],
   lanchonete: [area("Encomendas", "Bolos, festas e pedidos com hora marcada.", ["Recebida", "Em preparo", "Entregue"]), area("Produção", "O que assar e preparar.", ["A fazer", "No forno", "Pronto"]), area("Salão", "Mesas, atendimento e equipe."), area("Ingredientes", "O que está acabando.", ["A pedir", "Pedido", "Chegou"]), area("Higiene", "Limpeza, validade e vigilância sanitária."), area("Caixa", "Contas, fechamento e pagamentos."), DOCS],
 };
@@ -62,7 +63,7 @@ function limpar(bruto) {
     predio: { nome: txt(p.nome, 40).trim() || "Meu prédio", frase: txt(p.frase, 80), cor: corOk(p.cor, "#ffcf7d"), secretaria: txt(p.secretaria, 30).trim() || "Lia" },
     equipe: unicos(lista(bruto.equipe, LIMITE.equipe).map(x => ({ id: idOk(x.id), nome: txt(x.nome, 40).trim() || "Sem nome", papel: txt(x.papel, 120) }))),
     empresas: unicos(lista(bruto.empresas, LIMITE.empresas).map(x => ({
-      id: idOk(x.id), nome: txt(x.nome, 40).trim() || "Sem nome", cor: corOk(x.cor, "#52dfc1"),
+      id: idOk(x.id), nome: txt(x.nome, 40).trim() || "Sem nome", placa: txt(x.placa, 40).trim(), cor: corOk(x.cor, "#52dfc1"),
       decoracao: Object.hasOwn(DECORACOES, x.decoracao) ? x.decoracao : "consultoria", aberta: x.aberta !== false,
       resumo: txt(x.resumo, 1000), limites: txt(x.limites, 1000),
       areas: unicos(lista(x.areas, LIMITE.areas).map(a => ({
@@ -155,6 +156,42 @@ function agendaDoMes(e, mes, emp = "") {
   return l.sort((a, b) => a.data.localeCompare(b.data) || ordem[a.tipo] - ordem[b.tipo] || a.item.criada - b.item.criada);
 }
 
+function prazos(e) {
+  const g = { atrasadas: [], hoje: [], amanha: [], semana: [] }, vale = x => x.data && empresa(e, x.empresa).aberta;
+  const l = [...abertas(e).filter(vale).map(item => ({ tipo: "tarefa", item })), ...e.registros.filter(r => vale(r) && pendente(e, r)).map(item => ({ tipo: "registro", item }))].sort((a, b) => porData(a.item, b.item));
+  for (const c of l) { const d = diasAte(c.item.data); (d < 0 ? g.atrasadas : d === 0 ? g.hoje : d === 1 ? g.amanha : d <= 7 ? g.semana : []).push(c); }
+  return g;
+}
+function adiar(e, t, data) {
+  const nova = t.repete && t.data ? { ...structuredClone(t), id: novoId(), data: proxima(t), dia: diaCerto(t.data, t.dia), situacao: "fazer", feitaEm: 0, criada: Date.now() } : null;
+  Object.assign(t, { data, repete: "" }); if (nova) e.tarefas.push(nova); return nova;
+}
+const icsTexto = s => s.replace(/[\\;,]/g, "\\$&").replace(/\r\n|\r|\n/g, "\\n");
+function icsLinha(s) {
+  const b = new TextEncoder(); let sai = "", n = 0;
+  for (const c of s) { const k = b.encode(c).length; if (n + k > 74) { sai += "\r\n "; n = 1; } sai += c; n += k; }
+  return sai;
+}
+const resumoCurto = s => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.codePointAt(0), 16777619); return (h >>> 0).toString(36); };
+function lembretes(e, hora = 8) {
+  const T = hoje(), fim = hoje(90), l = [], ids = new Set();
+  const entra = (x, data, rep) => { if (data < T) return; let id = rep ? [x.empresa, resumoCurto(x.area + "|" + x.titulo), data].join("-") : x.id; while (ids.has(id)) id += "x"; ids.add(id); l.push({ id, data, item: x }); };
+  for (const t of abertas(e)) {
+    if (!t.data || !empresa(e, t.empresa).aberta) continue; entra(t, t.data, !!t.repete);
+    if (t.repete) for (let x = { ...t, data: proxima(t) }, n = 0; x.data <= fim && n < 3000; x = { ...x, data: proxima(x) }, n++) entra(t, x.data, true);
+  }
+  for (const r of e.registros) if (r.data && empresa(e, r.empresa).aberta && pendente(e, r)) entra(r, r.data, false);
+  l.sort((a, b) => a.data.localeCompare(b.data));
+  const utc = d => d.toISOString().replace(/[-:]|\.\d+/g, ""), agora = utc(new Date());
+  const texto = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Predio Online//Lembretes//PT", "CALSCALE:GREGORIAN", "METHOD:PUBLISH", ...l.flatMap(({ id, data, item: x }) => {
+    const [a, m, d] = data.split("-").map(Number), nome = empresa(e, x.empresa).nome, area = areaDe(e, x.empresa, x.area)?.nome, quem = pessoa(e, x.quem);
+    const aviso = antes => ["BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:" + icsTexto(x.titulo), "TRIGGER:" + antes, "END:VALARM"];
+    return ["BEGIN:VEVENT", "UID:" + id + "@predio-online", "DTSTAMP:" + agora, "DTSTART:" + utc(new Date(a, m - 1, d, hora)), "DTEND:" + utc(new Date(a, m - 1, d, hora, 15)), "SUMMARY:" + icsTexto("Prazo: " + x.titulo + " (" + nome + ")"),
+      "DESCRIPTION:" + icsTexto([nome + (area ? ", " + area : ""), quem && "Responsável: " + quem].filter(Boolean).join("\n")), "TRANSP:TRANSPARENT", ...aviso("-P1D"), ...aviso("PT0S"), "END:VEVENT"];
+  }), "END:VCALENDAR"].map(icsLinha).join("\r\n") + "\r\n";
+  return { texto, quantos: l.length };
+}
+
 const semAcento = s => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 const palavras = q => semAcento(q).split(/\s+/).filter(Boolean).slice(0, 10);
 function buscar(e, q) {
@@ -183,5 +220,5 @@ function textoParaIA(e, empId, arId, pedido) {
     ...(ts.length ? ["", "TAREFAS ABERTAS", ...ts.map(t => "- " + t.titulo + (trabalhando(e, t) ? " [em trabalho]" : "") + extra(t))] : []),
     "", "COMO RESPONDER", "Português simples. Não publique, cobre, contrate nem envie nada sem minha autorização. No final, resuma o que foi feito, o que foi decidido e o que falta."].join("\n");
 }
-globalThis.Regras = { hoje, dataOk, plural, novoId, SITUACOES, REPETE, DECORACOES, PROPRIAS, propria, andares, LIMITE, PASSOS, areasDe, proxima, concluir, linkOk, limpar, empresa, areaDe, pessoa, abertas, trabalhando, tarefaAtrasada, pendente, registroAtrasado, registrosDe, situacaoArea, quando, diasAte, recado, resumoDoDia, fraseDoDia, textoDoDia, mesMais, agendaDoMes, buscar, trecho, textoParaIA };
+globalThis.Regras = { hoje, dataOk, plural, novoId, SITUACOES, REPETE, DECORACOES, PROPRIAS, propria, andares, LIMITE, PASSOS, areasDe, proxima, concluir, linkOk, limpar, empresa, areaDe, pessoa, abertas, trabalhando, tarefaAtrasada, pendente, registroAtrasado, registrosDe, situacaoArea, quando, diasAte, recado, resumoDoDia, fraseDoDia, textoDoDia, mesMais, agendaDoMes, prazos, adiar, lembretes, buscar, trecho, textoParaIA };
 }

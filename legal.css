@@ -1,0 +1,11 @@
+/* Termos de uso e Política de Privacidade. Usa as cores do estilo.css e a barra do venda.css. */
+.papel{display:grid;grid-template-columns:220px minmax(0,68ch);gap:32px 64px;align-items:start;width:min(1072px,100% - 48px);max-width:none;margin:auto;padding:40px 0 64px}
+.papel>header{grid-column:1/-1;max-width:68ch}.papel h1{font-size:clamp(34px,5vw,52px);letter-spacing:-.03em;line-height:1.06;margin-bottom:16px}.papel>header p+p{margin-top:10px}
+.papel>nav{position:sticky;top:20px;border-top:1px solid var(--linha);padding-top:12px}.papel>nav ol{margin:0;padding:0;list-style:none}.papel>nav a{display:flex;align-items:center;min-height:36px;font-size:15px;color:var(--fraca);text-decoration:none}.papel>nav a:hover{color:var(--tinta);text-decoration:underline;text-underline-offset:4px}
+.texto{font-size:17px;line-height:1.65}.texto section{padding:28px 0;border-top:1px solid var(--linha);scroll-margin-top:8px}.texto section:first-child{padding-top:12px}.texto h2{font-size:24px;margin-bottom:10px}.texto p+p,.texto ul+p,.texto p+ul{margin-top:12px}
+.texto ul{margin:0;padding-left:22px}.texto li+li{margin-top:8px}.texto a{text-underline-offset:4px}
+.texto dl{margin:0}.texto dl div+div{margin-top:18px}.texto dt{font-weight:700}.texto dd{margin:2px 0 0}.texto small{display:block;margin-top:4px;font-size:14px;color:var(--fraca)}
+mark{background:#ffcf7d2b;color:#ffdc9f;border-radius:5px;padding:1px 5px;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+.pe{display:flex;flex-wrap:wrap;gap:4px 24px;width:min(1072px,100% - 48px);margin:auto;padding:20px 0 40px;border-top:1px solid var(--linha);font-size:15px;color:var(--fraca)}.pe a{display:inline-flex;align-items:center;min-height:44px}
+@media(max-width:820px){.papel,.pe{width:calc(100% - 32px)}.papel{grid-template-columns:minmax(0,1fr);gap:24px;padding-top:20px}.papel>nav{position:static}.papel>nav a{min-height:44px;font-size:16px}}
+@media print{.barra,.papel>nav,.pe{display:none}}

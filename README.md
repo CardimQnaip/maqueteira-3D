@@ -1,13 +1,13 @@
-# MAQUETEIRA 3D : vitrine  
+# Maqueteira 3D
 
-Demonstração de negócios em 3D no navegador: prédio comercial, galpão, clínica, e lanchonete e padaria. Cada mesa ou painel é uma área, e as telas acendem conforme as tarefas.
+Prévia do site da Maqueteira 3D: uma rua com maquetes 3D de negócios, para girar e visitar por dentro no navegador.
 
-As empresas, as pessoas e as tarefas mostradas são inventadas.
+As empresas e as pessoas mostradas são inventadas. O site ainda está em construção: nada é vendido nem enviado por ele.
 
-## Ver a demonstração
+## Ver o site
 
-Visite **https://cardimqnaip.github.io/predio-online-vitrine/**. Não precisa instalar nada. A demonstração é só para visitar: não cria nem guarda dados.
+Visite **https://cardimqnaip.github.io/maqueteira-3D/**. Não precisa instalar nada nem ter conta.
 
 ## Uso
 
-Este repositório contém apenas a demonstração, não o produto completo. Veja os termos em [LICENSE](LICENSE).
+Este repositório contém apenas a prévia do site, não o produto completo. Veja os termos em [LICENSE](LICENSE).

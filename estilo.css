@@ -51,7 +51,7 @@ h3{font-size:16px;font-weight:750;margin:20px 0 4px;color:#d5d3f5}
 
 .emp{display:flex;flex-wrap:wrap;gap:8px;align-items:center;border-top:1px solid var(--linha);padding:12px 0}.emp>div:first-child{flex:1 1 200px}.emp b{font-size:17px;overflow-wrap:anywhere}
 .emp b i{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:8px;background:#54547f}.emp.on b i{background:var(--c)}
-.fichas{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 18px}.fichas.cheia{flex:1 1 100%;margin:2px 0 0}.fichas button{background:none;border:1px solid var(--borda);border-radius:22px;min-height:44px;padding:4px 14px;font-size:15px;overflow-wrap:anywhere}.fichas button:hover{background:#2a2a5c}.fichas [aria-pressed=true]{background:var(--tinta);border-color:var(--tinta);color:var(--fundo);font-weight:700}
+.fichas{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 18px}.fichas.cheia{flex:1 1 100%;margin:2px 0 0}.fichas button{background:none;border:1px solid var(--borda);border-radius:22px;min-height:44px;padding:4px 14px;font-size:15px;overflow-wrap:anywhere}.fichas button:hover:not([aria-pressed=true]){background:#2a2a5c}.fichas [aria-pressed=true]{background:var(--tinta);border-color:var(--tinta);color:var(--fundo);font-weight:700}
 
 .mapa{position:sticky;top:12px}.cabeca{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:end}.cabeca small{color:var(--fraca)}
 .estado{font-size:14px;border:1px solid var(--borda);border-radius:20px;padding:4px 12px}.estado.on{border-color:var(--acao)}
@@ -73,6 +73,11 @@ h3{font-size:16px;font-weight:750;margin:20px 0 4px;color:#d5d3f5}
 .dentro{display:grid;gap:10px;padding:0 0 14px 24px}.dentro p{white-space:pre-line;overflow-wrap:anywhere;max-width:65ch}
 .pilula{flex:none;font-size:13px;font-weight:650;border:1px solid var(--borda);border-radius:6px;padding:2px 8px}.p1{border-color:#e3b866;color:#ffd994}.p2{background:#4a3b8c;border-color:#4a3b8c;color:#efeaff}
 #achados{margin-top:14px}
+/* faixa de prazos */
+.prazos{grid-column:1/-1}.numeros{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.numeros button{display:flex;align-items:center;gap:12px;min-height:64px;padding:8px 16px;text-align:left;background:#1d1e45;border:1px solid var(--borda);border-radius:14px}.numeros button:hover:not(:disabled){background:#35336f}.numeros button:disabled{opacity:1;background:none;border-color:var(--linha);cursor:default}
+.numeros b{font-size:32px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}.numeros :disabled b{color:var(--fraca)}.numeros span{font-size:15px;font-weight:650;line-height:1.2}
+.numeros .tarde{background:var(--atraso);border-color:var(--atraso);color:#2b1405}.numeros .tarde:hover:not(:disabled){background:#ffc598}.numeros [aria-expanded=true]{box-shadow:0 0 0 2px var(--tinta)}.aberto{margin-top:18px}.aberto h2{margin-bottom:8px}
 /* calendário */
 .calendario{grid-template-columns:minmax(0,1.7fr) minmax(0,1fr)}.calendario .cabeca{align-items:center}.cor{display:inline-block;width:11px;height:11px;border-radius:50%;background:var(--c);margin-right:7px}
 .semana,.mes{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}.semana{font-size:14px;color:var(--fraca);text-align:center;margin-bottom:4px}
@@ -87,6 +92,7 @@ dialog{border:1px solid var(--borda);border-radius:12px;background:var(--painel)
 .campos .sim{display:flex;align-items:center;gap:10px;min-height:44px}.campos .sim input{width:22px;min-height:22px;height:22px;margin:0;accent-color:var(--acao)}
 .pe{margin-top:18px}.comeco{max-width:560px;padding-top:48px}
 #aviso{position:fixed;inset:auto auto 20px 50%;translate:-50% 0;margin:0;border:0;border-radius:10px;background:var(--tinta);color:var(--fundo);padding:6px 16px;width:max-content;max-width:calc(100vw - 32px)}#aviso:popover-open{display:flex;gap:12px;align-items:center;min-height:48px}#aviso button{background:none;border:0;min-height:44px;font-weight:700;text-decoration:underline}
+@media(max-width:600px){.numeros{gap:6px}.numeros button{flex-direction:column;justify-content:flex-start;gap:4px;padding:10px 4px;text-align:center}.numeros b{font-size:28px}.numeros span{font-size:13px}}
 @media(max-width:480px){.giro{display:grid;grid-template-columns:repeat(4,1fr);max-width:320px;margin-inline:auto}.giro :is([data-giro=auto],[data-giro=centro]){order:-1;grid-column:span 2}}
 @media(max-width:600px){.semana,.mes{gap:3px}.mes button{flex-flow:row wrap;align-content:start;justify-content:center;min-height:54px;padding:4px 2px}.mes b,.mes .hoje b{flex:0 0 auto;margin-inline:calc(50% - 12px);min-width:24px;padding:0;text-align:center}.mes i{width:8px;height:8px;padding:0;border-radius:50%;font-size:0}.mes small{font-size:11px;line-height:9px}}
 @media(max-width:820px){.calendario.duas,.duas{grid-template-columns:minmax(0,1fr);gap:20px;padding-top:16px}.mapa{position:static}.mesa span{display:none}.placa{font-size:clamp(11px,3.6vw,17px)}}
